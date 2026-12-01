@@ -69,14 +69,31 @@ If there is no tag yet: `brew install --HEAD --formula ./packaging/homebrew/plum
    plumectl version
    ```
 
-### A5. Linux distribution surface (`.deb` / `.rpm` + distro-agnostic)
+### A5. Linux distribution surface (`apt-get` / `dnf` repos + `.deb`/`.rpm` + `install.sh`)
 
-GitHub Releases automatically publish `.deb` (Debian/Ubuntu) and `.rpm` (RHEL/Fedora) packages built via `nfpm` (D-163), including `plumectl`, `plume` alias, shell completions (`bash`/`zsh`/`fish`), and `man plumectl`:
+Every GitHub Release builds `.deb` and `.rpm` packages via `nfpm` and publishes a static **APT & RPM repository** on the `packages` branch:
+
+```bash
+# Debian / Ubuntu (apt-get)
+echo "deb [trusted=yes] https://raw.githubusercontent.com/galaxous/plume/packages/apt ./" \
+  | sudo tee /etc/apt/sources.list.d/plume.list
+sudo apt-get update && sudo apt-get install -y plumectl
+
+# Fedora / RHEL (dnf)
+sudo tee /etc/yum.repos.d/plume.repo <<'EOF'
+[plume]
+name=Plume CLI
+baseurl=https://raw.githubusercontent.com/galaxous/plume/packages/rpm
+enabled=1
+gpgcheck=0
+EOF
+sudo dnf install -y plumectl
+```
 
 | Path | Who for |
 |-----|----------|
-| GitHub Release `.deb` / `.rpm` | Debian/Ubuntu (`sudo apt install ./plumectl_*.deb`) and RHEL/Fedora (`sudo dnf install ./plumectl-*.rpm`) |
-| `packaging/linux/install.sh` | One-command install (PREFIX, any Linux distro) |
+| `apt-get` / `dnf` repo (`packages` branch) | Native `sudo apt-get install plumectl` / `sudo dnf install plumectl` |
+| Universal `packaging/install.sh` | Single-command install/update on macOS (`.dmg`) & Linux (`.deb`/`.rpm`/fallback) |
 | `composer global require` | Server/dev with PHP/Composer |
 | `git clone` + `make install` | Contribution / development |
 

@@ -109,6 +109,46 @@ jobs:
           bash ./packaging/linux/build-packages.sh --out-dir=dist/packages
           gh release upload "${RELEASE_TAG}" dist/packages/*.deb dist/packages/*.rpm --clobber
 
+      - name: Publish static APT & RPM repository (packages branch)
+        if: ${{ steps.tag-generation.outputs.tag != '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag-generation.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq dpkg-dev apt-utils createrepo-c
+
+          REPO_WORK="$(mktemp -d)"
+          mkdir -p "${REPO_WORK}/apt" "${REPO_WORK}/rpm"
+          cp dist/packages/*.deb "${REPO_WORK}/apt/"
+          cp dist/packages/*.rpm "${REPO_WORK}/rpm/"
+
+          (
+            cd "${REPO_WORK}/apt"
+            dpkg-scanpackages --multiversion . > Packages
+            gzip -k -f Packages
+            apt-ftparchive \
+              -o APT::FTPArchive::Release::Origin="Plume" \
+              -o APT::FTPArchive::Release::Label="Plume" \
+              -o APT::FTPArchive::Release::Codename="stable" \
+              -o APT::FTPArchive::Release::Architectures="all" \
+              release . > Release
+          )
+          (
+            cd "${REPO_WORK}/rpm"
+            createrepo_c .
+          )
+
+          cd "${REPO_WORK}"
+          git init -b packages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "chore: publish APT & RPM repository for ${RELEASE_TAG}"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin packages
+
       - name: Sync Homebrew formula sha256 on main (without retag)
         if: ${{ steps.tag-generation.outputs.tag != '' }}
         env:
