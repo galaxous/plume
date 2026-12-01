@@ -70,6 +70,8 @@ PHASE6_RUN=(
   "PLUME_STATE_DIR=${PHASE6_STATE_DIR}"
   "PLUME_AUTO_HOST_BOOTSTRAP=false"
   "PLUME_SKIP_ON_FIRST_RUN_PROVISION=true"
+  "PLUME_NATIVE_HOST_INSTALL_DRIVER=mock"
+  "PLUME_PHP_NATIVE_INSTALL_DRIVER=mock"
 )
 
 assert_ok "services supported json includes version" bash -lc "cd '${ROOT_DIR}' && ${PHASE6_RUN[*]} ./plume.sh --json services supported --mode=native | grep -q '\"name\":\"php\".*\"version\":'"
