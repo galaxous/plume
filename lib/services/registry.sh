@@ -888,7 +888,7 @@ plume_service_resolve_php_alias() {
   fi
 
   alias_key="PLUME_PHP_ALIAS_$(printf '%s' "${version}" | tr '[:lower:]' '[:upper:]')"
-  if [[ -n "${!alias_key:-}" ]]; then
+  if [[ "${alias_key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -n "${!alias_key:-}" ]]; then
     printf '%s\n' "${!alias_key}"
     return 0
   fi
