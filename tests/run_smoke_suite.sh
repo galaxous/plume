@@ -71,6 +71,9 @@ export PLUME_NONINTERACTIVE="${PLUME_NONINTERACTIVE:-1}"
 export PLUME_INTERACTIVE="${PLUME_INTERACTIVE:-false}"
 # Host brew FPM listen path may differ from canonical socket until pool sync; contract smokes check health only.
 export PLUME_PHP_FPM_VERIFY_AFTER_START="${PLUME_PHP_FPM_VERIFY_AFTER_START:-false}"
+# Keep Linux CI runners hermetic without requiring root for auto-provision during contract smokes.
+export PLUME_ALLOW_NON_ROOT_INSTALL="${PLUME_ALLOW_NON_ROOT_INSTALL:-true}"
+export PLUME_PHP_AUTOPROVISION_ALL_ON_UP="${PLUME_PHP_AUTOPROVISION_ALL_ON_UP:-false}"
 
 print_summary() {
   local status="$1"
