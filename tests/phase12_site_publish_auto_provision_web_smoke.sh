@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "[SKIP] site publish auto-provision web smoke (macOS Homebrew mock only)"
+  echo "phase12-site-publish-auto-provision-web-smoke:ok"
+  exit 0
+fi
+
 TMP_ROOT="$(mktemp -d)"
 HOME_DIR="${TMP_ROOT}/home"
 STATE_DIR="${TMP_ROOT}/state"
