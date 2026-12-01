@@ -1,6 +1,6 @@
 # Future Roadmap (single-page todo summary)
 
-**Updated:** 2026-09-29. Phase 27 (P4) + Phase 28 (P3 Homebrew/Packagist) closed. Next: **P2** meilisearch/minio; P1 Docker-lite deferred.
+**Updated:** 2026-12-02. Phases 29–32 closed (Utility Foundation, Local DX/DNS/CA/Mailpit/Caddy, Meilisearch/MinIO/Reverb, `.deb`/`.rpm` + Man Page + Homebrew SHA-256). Ready for v1.0 release cut; P1 Docker-lite remains deferred.
 
 | Source | Role |
 |--------|------|

@@ -315,6 +315,117 @@ cmd_security_secrets() {
   esac
 }
 
+plume_security_ca_dir() {
+  printf '%s/_ca' "$(plume_security_certs_dir)"
+}
+
+plume_security_ca_key_file() {
+  printf '%s/plume-root-ca.key' "$(plume_security_ca_dir)"
+}
+
+plume_security_ca_crt_file() {
+  printf '%s/plume-root-ca.crt' "$(plume_security_ca_dir)"
+}
+
+plume_security_ca_ensure() {
+  local ca_dir ca_key ca_crt
+  ca_dir="$(plume_security_ca_dir)"
+  ca_key="$(plume_security_ca_key_file)"
+  ca_crt="$(plume_security_ca_crt_file)"
+  mkdir -p "${ca_dir}"
+  if [[ -f "${ca_key}" && -f "${ca_crt}" ]]; then
+    return 0
+  fi
+  if ! command -v openssl >/dev/null 2>&1; then
+    plume_err "openssl is required to generate Plume Local Root CA"
+    return 2
+  fi
+  openssl req -x509 -nodes -newkey rsa:2048 \
+    -keyout "${ca_key}" \
+    -out "${ca_crt}" \
+    -days 3650 \
+    -subj "/CN=Plume Local Development CA/O=Plume" \
+    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
+  chmod 600 "${ca_key}" 2>/dev/null || true
+  chmod 644 "${ca_crt}" 2>/dev/null || true
+}
+
+cmd_security_cert_trust_ca() {
+  local mode dry_run="false" backend="${PLUME_CERT_BACKEND:-auto}"
+  if ! mode="$(plume_security_parse_mode "$@")"; then
+    return 2
+  fi
+  local arg
+  for arg in "$@"; do
+    case "${arg}" in
+      --dry-run) dry_run="true" ;;
+      --backend=*) backend="${arg#*=}" ;;
+    esac
+  done
+  case "${backend}" in
+    auto|mkcert|openssl) ;;
+    *)
+      plume_err "invalid --backend: ${backend} (expected: auto|mkcert|openssl)"
+      return 2
+      ;;
+  esac
+
+  if [[ "${backend}" == "mkcert" || ( "${backend}" == "auto" && "$(command -v mkcert >/dev/null 2>&1 && echo yes || echo no)" == "yes" ) ]]; then
+    if ! command -v mkcert >/dev/null 2>&1; then
+      plume_err "mkcert not found on PATH"
+      return 2
+    fi
+    if [[ "${dry_run}" == "true" ]]; then
+      plume_info "security cert trust-ca (dry-run): would run mkcert -install"
+      printf 'backend=mkcert\ndry_run=true\n'
+      return 0
+    fi
+    if [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" != "mock" && "${PLUME_SECURITY_SKIP_OS_TRUST:-false}" != "true" ]]; then
+      mkcert -install || return 1
+    fi
+    plume_audit_event "${mode}" "security.cert.trust_ca" "backend=mkcert"
+    printf 'backend=mkcert\ntrusted=true\n'
+    return 0
+  fi
+
+  plume_security_ca_ensure || return $?
+  local ca_crt os
+  ca_crt="$(plume_security_ca_crt_file)"
+  os="$(plume_detect_os)"
+
+  if [[ "${dry_run}" == "true" ]]; then
+    plume_info "security cert trust-ca (dry-run): backend=openssl os=${os} ca=${ca_crt}"
+    printf 'backend=openssl\nca_crt=%s\ndry_run=true\n' "${ca_crt}"
+    return 0
+  fi
+
+  if [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" != "mock" && "${PLUME_SECURITY_SKIP_OS_TRUST:-false}" != "true" ]]; then
+    case "${os}" in
+      macos)
+        if command -v security >/dev/null 2>&1; then
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "${ca_crt}" || return 1
+        fi
+        ;;
+      linux)
+        if [[ -d /usr/local/share/ca-certificates ]] && command -v update-ca-certificates >/dev/null 2>&1; then
+          plume_fs_copy_elevated "${ca_crt}" "/usr/local/share/ca-certificates/plume-root-ca.crt" "Install Plume Local Root CA into Linux trust store" || return 1
+          sudo update-ca-certificates >/dev/null 2>&1 || update-ca-certificates >/dev/null 2>&1 || return 1
+        elif [[ -d /etc/pki/ca-trust/source/anchors ]] && command -v update-ca-trust >/dev/null 2>&1; then
+          plume_fs_copy_elevated "${ca_crt}" "/etc/pki/ca-trust/source/anchors/plume-root-ca.crt" "Install Plume Local Root CA into RHEL/Fedora trust store" || return 1
+          sudo update-ca-trust extract >/dev/null 2>&1 || update-ca-trust extract >/dev/null 2>&1 || return 1
+        else
+          plume_warn "could not detect Linux CA trust store; import ${ca_crt} manually"
+        fi
+        ;;
+    esac
+  fi
+
+  plume_audit_event "${mode}" "security.cert.trust_ca" "backend=openssl,ca=${ca_crt}"
+  plume_info "Plume Local Root CA ready: ${ca_crt}"
+  printf 'backend=openssl\nca_crt=%s\ntrusted=true\n' "${ca_crt}"
+}
+
 cmd_security_cert_issue() {
   local mode domains_csv days primary cert_id cert_dir key_file crt_file san_ext_file
   if ! mode="$(plume_security_parse_mode "$@")"; then
@@ -366,14 +477,41 @@ cmd_security_cert_issue() {
 
   cat > "${san_ext_file}" <<EOF_SAN
 subjectAltName=$(plume_security_cert_domains_to_san "${domains_csv}")
+basicConstraints=CA:FALSE
+keyUsage=digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
 EOF_SAN
 
-  openssl req -x509 -nodes -newkey rsa:2048 \
-    -keyout "${key_file}" \
-    -out "${crt_file}" \
-    -days "${days}" \
-    -subj "/CN=${primary}" \
-    -addext "$(cat "${san_ext_file}")" >/dev/null 2>&1
+  local issuer="self-signed"
+  local ca_key ca_crt csr_file
+  ca_key="$(plume_security_ca_key_file)"
+  ca_crt="$(plume_security_ca_crt_file)"
+
+  if [[ "${PLUME_CERT_BACKEND:-auto}" == "mkcert" ]] && command -v mkcert >/dev/null 2>&1; then
+    mkcert -key-file "${key_file}" -cert-file "${crt_file}" "${_domains_primary[@]}" >/dev/null 2>&1
+    issuer="mkcert"
+  elif [[ -f "${ca_key}" && -f "${ca_crt}" && "${PLUME_CERT_BACKEND:-auto}" != "self-signed" ]]; then
+    csr_file="${cert_dir}/cert.csr"
+    openssl req -new -nodes -newkey rsa:2048 \
+      -keyout "${key_file}" \
+      -out "${csr_file}" \
+      -subj "/CN=${primary}" >/dev/null 2>&1
+    openssl x509 -req -in "${csr_file}" \
+      -CA "${ca_crt}" -CAkey "${ca_key}" -CAcreateserial \
+      -out "${crt_file}" \
+      -days "${days}" \
+      -extfile "${san_ext_file}" >/dev/null 2>&1
+    rm -f "${csr_file}"
+    issuer="plume-local-ca"
+  else
+    openssl req -x509 -nodes -newkey rsa:2048 \
+      -keyout "${key_file}" \
+      -out "${crt_file}" \
+      -days "${days}" \
+      -subj "/CN=${primary}" \
+      -addext "subjectAltName=$(plume_security_cert_domains_to_san "${domains_csv}")" >/dev/null 2>&1
+    issuer="self-signed"
+  fi
 
   chmod 600 "${key_file}" 2>/dev/null || true
   chmod 644 "${crt_file}" 2>/dev/null || true
@@ -386,6 +524,7 @@ MODE=${mode}
 DOMAINS=${domains_csv}
 PRIMARY_DOMAIN=${primary}
 DAYS=${days}
+ISSUER=${issuer}
 CREATED_AT=$(date '+%Y-%m-%d %H:%M:%S')
 NOT_AFTER=${not_after}
 CRT_FILE=${crt_file}
@@ -487,12 +626,13 @@ cmd_security_cert() {
   local sub="${1:-list}"
   shift || true
   case "${sub}" in
+    trust-ca) cmd_security_cert_trust_ca "$@" ;;
     issue) cmd_security_cert_issue "$@" ;;
     list) cmd_security_cert_list "$@" ;;
     show) cmd_security_cert_show "$@" ;;
     renew) cmd_security_cert_renew "$@" ;;
     *)
-      plume_err "unknown security cert subcommand: ${sub} (use issue|list|show|renew)"
+      plume_err "unknown security cert subcommand: ${sub} (use trust-ca|issue|list|show|renew)"
       return 2
       ;;
   esac

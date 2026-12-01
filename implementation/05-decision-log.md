@@ -2,6 +2,58 @@
 
 This file records technical decisions taken across phases.
 
+## 2026-12-02 - D-163 - v1.0 Packaging: Linux .deb/.rpm (nfpm), plumectl(1) Man Page, Homebrew SHA-256 Automation
+
+- Status: accepted
+- Decision:
+  - Added `packaging/man/plumectl.1` man page installed by Homebrew (`man1.install`) and Linux `.deb`/`.rpm` packages (`/usr/share/man/man1/plumectl.1`).
+  - Added `packaging/linux/nfpm.yaml` and `packaging/linux/build-packages.sh` (`--stage-only` + `.deb`/`.rpm` build via `nfpm`) shipping runtime-only payload, `plumectl` + `plume` symlinks, bash/zsh/fish completions, and man page.
+  - Added `packaging/homebrew/update-sha256.sh` to compute or apply the real 64-hex SHA-256 digest of a frozen release tarball to both `Formula/plumectl.rb` and `packaging/homebrew/plumectl.rb`.
+  - Extended `.github/workflows/manual-release.yml` to build & upload `.deb`/`.rpm` release assets and run post-release Homebrew `sha256` sync on `main` without retagging.
+- Rationale:
+  - Gives Debian/Ubuntu and RHEL/Fedora users first-class native packages alongside Homebrew and Packagist, and eliminates manual `:no_check` Homebrew SHA-256 maintenance.
+- Impact:
+  - `packaging/man/plumectl.1`, `packaging/linux/nfpm.yaml`, `packaging/linux/build-packages.sh`, `packaging/homebrew/update-sha256.sh`, `Formula/plumectl.rb`, `packaging/homebrew/plumectl.rb`, `.github/workflows/manual-release.yml`, `docs/operations/install.md`, `tests/phase32_v1_packaging_smoke.sh`.
+
+## 2026-12-02 - D-162 - Native Ecosystem Drivers: Meilisearch, MinIO, and Laravel Reverb
+
+- Status: accepted
+- Decision:
+  - Promoted `meilisearch` and `minio` from registry-only toggles (D-146) to full native host drivers in `lib/services/native_host_service_drivers.sh` and `lib/services/native_host_provision.sh` (`php_worker` remains registry-only).
+  - `meilisearch`: macOS Homebrew (`meilisearch`) / Linux official binary (`PLUME_MEILISEARCH_BIN`), Plume detached PID daemon (`127.0.0.1:7700`), master key credentials, `/health` HTTP + PID probe, `services url meilisearch` (`http://127.0.0.1:7700`).
+  - `minio`: macOS Homebrew (`minio/stable/minio`) / Linux official binary (`PLUME_MINIO_BIN`), Plume detached PID daemon (API `9000`, console `9001`), root credentials, `/minio/health/live` HTTP + PID probe, `services url minio` (`http://127.0.0.1:9001`).
+  - `reverb`: registered native Laravel Reverb WebSocket runtime (`php artisan reverb:start`) via Plume detached PID daemon (`ws://127.0.0.1:8080`), PID health probe, `services url reverb`.
+- Rationale:
+  - Completes the Laravel ecosystem parity checklist (search, S3-compatible object storage, WebSockets) natively on both macOS and Linux.
+- Impact:
+  - `lib/services/native_host_provision.sh`, `lib/services/native_host_service_drivers.sh`, `lib/services/registry.sh`, `lib/commands/services.sh`, `docs/operations/native-stack-os-matrix.md`, `implementation/10-herd-parity-and-beyond.md`, `tests/phase21_queue_honesty_smoke.sh`, `tests/phase31_ecosystem_services_smoke.sh`.
+
+## 2026-12-02 - D-161 - Wildcard Local DNS, Trusted Local CA / mkcert, and Linux Mailpit + Caddy Parity
+
+- Status: accepted
+- Decision:
+  - Added `plumectl dns status|install|uninstall [--tld=test] [--dry-run]` (`lib/commands/dns.sh`) configuring `dnsmasq` (`address=/.<tld>/127.0.0.1`) plus `/etc/resolver/<tld>` on macOS or `/etc/dnsmasq.d/` + `systemd-resolved` drop-in on Linux.
+  - Added `plumectl security cert trust-ca [--backend=auto|mkcert|openssl] [--dry-run]` in `lib/commands/security.sh`. Supports `mkcert -install` or generating a persistent Plume Local Root CA (`certs/_ca/plume-root-ca.crt`) and installing it into macOS System Keychain or Linux (`update-ca-certificates` / `update-ca-trust`). `security cert issue` automatically signs with `mkcert` or the Plume Local Root CA when present (`ISSUER=plume-local-ca`), falling back to self-signed OpenSSL otherwise.
+  - Enabled native Linux Mailpit support (official binary install + Plume detached PID daemon in `native_host_service_drivers.sh` & `native_host_provision.sh`) and native Caddy host provisioning (`brew`/`apt`/`dnf` + `systemd`).
+- Rationale:
+  - Eliminates per-site `/etc/hosts` friction and browser untrusted-cert warnings on both macOS and Linux, and closes two high-visibility Linux native stack gaps (Mailpit and Caddy).
+- Impact:
+  - `lib/commands/dns.sh`, `lib/commands/security.sh`, `lib/commands/completion.sh`, `lib/commands/help.sh`, `lib/bootstrap.sh`, `lib/services/native_host_provision.sh`, `lib/services/native_host_service_drivers.sh`, `docs/commands/dns.md`, `docs/commands/security.md`, `docs/operations/native-stack-os-matrix.md`, `tests/phase30_dx_linux_parity_smoke.sh`.
+
+## 2026-12-01 - D-160 - CLI Fast-Path, Shell Completions, Runtime-Only Packaging & macOS/Linux CI Matrix
+
+- Status: accepted
+- Decision:
+  - `bin/plumectl` executes a lightweight fast-path for `version` / `--version` / `-v`, `help` / `--help` / `-h`, and `completion` by sourcing only `lib/common/log.sh`, `lib/common/cli.sh`, and the target command file (`help.sh` or `completion.sh`). This eliminates ~45 module loads and prevents `~/.config/plume` / SQLite side effects on read-only metadata commands (reducing `plumectl version` from ~1.3s–2.1s to ~9ms).
+  - Added `plumectl completion <bash|zsh|fish>` (`lib/commands/completion.sh`, `docs/commands/completion.md`) covering both `plumectl` and `plume` alias.
+  - Hardened `Formula/plumectl.rb`, `packaging/homebrew/plumectl.rb`, and `packaging/linux/install.sh` to install only runtime payload (`bin`, `lib`, `templates`, `VERSION`, `LICENSE`, `README.md`, `.env.example`), added Homebrew `generate_completions_from_executable`, and added `--uninstall` + `PLUME_LOCAL_SRC` to `install.sh`.
+  - Updated `.github/workflows/smoke-tests.yml` to run `bash -n` syntax validation plus `./tests/run_smoke_suite.sh --release` across an `[ubuntu-latest, macos-latest]` matrix.
+  - Hardened native mock/non-interactive safety for macOS CI: `plume_native_php_start_fpm_service` / `stop` respect `PLUME_NATIVE_HOST_INSTALL_DRIVER=mock`, and `native_redis_config.sh` / `native_stack_config_common.sh` use `mv -f` + `cp` error guards so read-only host configs never hang waiting on interactive stdin.
+- Rationale:
+  - A daily-driver macOS/Linux CLI utility must respond instantaneously for `version`/`help`/`completion`, support tab completion, install cleanly without shipping test/doc trees, and be verified continuously on both Linux and macOS runners.
+- Impact:
+  - `bin/plumectl`, `lib/bootstrap.sh`, `lib/commands/completion.sh`, `lib/commands/help.sh`, `lib/services/registry.sh`, `lib/services/native_redis_config.sh`, `lib/services/native_stack_config_common.sh`, `Formula/plumectl.rb`, `packaging/homebrew/plumectl.rb`, `packaging/linux/install.sh`, `.github/workflows/smoke-tests.yml`, `docs/commands/completion.md`, `docs/operations/install.md`, `tests/phase29_utility_foundation_smoke.sh`.
+
 ## 2026-10-22 - D-159 - Interactive nginx sudo + soft-fail ensure + unprivileged nginx -t
 
 - Status: accepted

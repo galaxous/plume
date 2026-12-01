@@ -127,6 +127,7 @@ plume_native_driver_supported_services() {
 web
 nginx
 apache2
+caddy
 mariadb
 mysql
 postgres
@@ -141,6 +142,9 @@ mongo_webui
 redis_webui
 supervisor
 horizon
+meilisearch
+minio
+reverb
 SVC
 }
 
@@ -154,6 +158,7 @@ plume_native_driver_brew_formula() {
   case "${service}" in
     nginx) echo "nginx" ;;
     apache2) echo "httpd" ;;
+    caddy) echo "caddy" ;;
     mariadb) echo "mariadb" ;;
     mysql) echo "mysql" ;;
     postgres) echo "postgresql@16" ;;
@@ -164,6 +169,8 @@ plume_native_driver_brew_formula() {
     memcached) echo "memcached" ;;
     phpmyadmin) echo "phpmyadmin" ;;
     supervisor) echo "supervisor" ;;
+    meilisearch) echo "meilisearch" ;;
+    minio) echo "minio/stable/minio" ;;
     *) return 1 ;;
   esac
 }
@@ -173,6 +180,7 @@ plume_native_driver_apt_packages() {
   case "${service}" in
     nginx) echo "nginx" ;;
     apache2) echo "apache2" ;;
+    caddy) echo "caddy" ;;
     mariadb) echo "mariadb-server" ;;
     mysql) echo "mysql-server" ;;
     postgres) echo "postgresql" ;;
@@ -181,6 +189,8 @@ plume_native_driver_apt_packages() {
     phpmyadmin) echo "phpmyadmin" ;;
     memcached) echo "memcached" ;;
     supervisor) echo "supervisor" ;;
+    meilisearch) echo "meilisearch" ;;
+    minio) echo "minio/stable/minio" ;;
     *) return 1 ;;
   esac
 }
@@ -190,6 +200,7 @@ plume_native_driver_dnf_packages() {
   case "${service}" in
     nginx) echo "nginx" ;;
     apache2) echo "httpd" ;;
+    caddy) echo "caddy" ;;
     mariadb) echo "mariadb-server" ;;
     mysql) echo "mysql-server" ;;
     postgres) echo "postgresql-server" ;;
@@ -198,6 +209,8 @@ plume_native_driver_dnf_packages() {
     phpmyadmin) echo "phpmyadmin" ;;
     memcached) echo "memcached" ;;
     supervisor) echo "supervisor" ;;
+    meilisearch) echo "meilisearch" ;;
+    minio) echo "minio/stable/minio" ;;
     *) return 1 ;;
   esac
 }
@@ -207,6 +220,7 @@ plume_native_driver_brew_service_name() {
   case "${service}" in
     nginx) echo "nginx" ;;
     apache2) echo "httpd" ;;
+    caddy) echo "caddy" ;;
     mariadb) echo "mariadb" ;;
     mysql) echo "mysql" ;;
     postgres) echo "postgresql@16" ;;
@@ -216,6 +230,8 @@ plume_native_driver_brew_service_name() {
     mailpit) echo "mailpit" ;;
     memcached) echo "memcached" ;;
     supervisor) echo "supervisor" ;;
+    meilisearch) echo "meilisearch" ;;
+    minio) echo "minio/stable/minio" ;;
     *) return 1 ;;
   esac
 }
@@ -225,6 +241,7 @@ plume_native_driver_systemd_unit() {
   case "${service}" in
     nginx) echo "nginx" ;;
     apache2) echo "apache2" ;;
+    caddy) echo "caddy" ;;
     mariadb) echo "mariadb" ;;
     mysql) echo "mysql" ;;
     postgres) echo "postgresql" ;;
@@ -266,6 +283,9 @@ plume_native_driver_default_port() {
     mongodb) echo "${PLUME_MONGODB_PORT:-27017}" ;;
     mailpit) echo "${PLUME_MAILPIT_PORT:-8025}" ;;
     memcached) echo "${PLUME_MEMCACHED_PORT:-11211}" ;;
+    meilisearch) echo "${PLUME_MEILISEARCH_PORT:-7700}" ;;
+    minio) echo "${PLUME_MINIO_PORT:-9000}" ;;
+    reverb) echo "${PLUME_REVERB_PORT:-8080}" ;;
     *) return 1 ;;
   esac
 }
@@ -312,6 +332,18 @@ plume_native_driver_post_install() {
       plume_native_credentials_set rabbitmq management_port "${PLUME_RABBITMQ_MANAGEMENT_PORT:-15672}"
       plume_native_credentials_set rabbitmq user "${PLUME_RABBITMQ_USER:-guest}"
       plume_native_credentials_set rabbitmq password "${PLUME_RABBITMQ_PASSWORD:-guest}"
+      ;;
+    meilisearch)
+      plume_native_credentials_set meilisearch host "127.0.0.1"
+      plume_native_credentials_set meilisearch port "$(plume_native_driver_default_port meilisearch)"
+      plume_native_credentials_set meilisearch master_key "${PLUME_MEILISEARCH_MASTER_KEY:-plume-meili-dev-key}"
+      ;;
+    minio)
+      plume_native_credentials_set minio host "127.0.0.1"
+      plume_native_credentials_set minio port "$(plume_native_driver_default_port minio)"
+      plume_native_credentials_set minio console_port "${PLUME_MINIO_CONSOLE_PORT:-9001}"
+      plume_native_credentials_set minio root_user "${PLUME_MINIO_ROOT_USER:-minioadmin}"
+      plume_native_credentials_set minio root_password "${PLUME_MINIO_ROOT_PASSWORD:-minioadmin}"
       ;;
     mongo_webui)
       plume_native_credentials_set mongo_webui uri "$(plume_stack_build_mongo_webui_uri)"
@@ -419,6 +451,62 @@ plume_native_driver_install_packages() {
   fi
 
   pm="$(plume_detect_package_manager)"
+  if [[ "${service}" == "reverb" ]]; then
+    if ! command -v php >/dev/null 2>&1 && [[ -z "${PLUME_PHP_BIN:-}" ]]; then
+      plume_err "php CLI is required for native reverb (install laravel/reverb in your Laravel project)"
+      return 2
+    fi
+    plume_info "native driver: reverb uses project php artisan reverb:start"
+    return 0
+  fi
+
+  if [[ "${service}" == "meilisearch" && "${pm}" != "brew" ]]; then
+    local ms_bin="${PLUME_MEILISEARCH_BIN:-$(command -v meilisearch || true)}"
+    if [[ -n "${ms_bin}" && -x "${ms_bin}" ]]; then
+      plume_info "native driver: meilisearch already installed (${ms_bin})"
+    elif command -v curl >/dev/null 2>&1; then
+      plume_info "native driver: installing meilisearch Linux binary"
+      curl -fsSL https://install.meilisearch.com | sh || return 2
+    else
+      plume_err "curl is required to install meilisearch on Linux"
+      return 2
+    fi
+    plume_native_driver_post_install meilisearch || true
+    return 0
+  fi
+
+  if [[ "${service}" == "minio" && "${pm}" != "brew" ]]; then
+    local minio_bin="${PLUME_MINIO_BIN:-$(command -v minio || true)}"
+    if [[ -n "${minio_bin}" && -x "${minio_bin}" ]]; then
+      plume_info "native driver: minio already installed (${minio_bin})"
+    elif command -v curl >/dev/null 2>&1; then
+      local arch="amd64"
+      [[ "$(uname -m)" == "aarch64" || "$(uname -m)" == "arm64" ]] && arch="arm64"
+      plume_info "native driver: installing minio Linux binary (${arch})"
+      curl -fsSL "https://dl.min.io/server/minio/release/linux-${arch}/minio" -o /usr/local/bin/minio || return 2
+      chmod +x /usr/local/bin/minio || return 2
+    else
+      plume_err "curl is required to install minio on Linux"
+      return 2
+    fi
+    plume_native_driver_post_install minio || true
+    return 0
+  fi
+
+  if [[ "${service}" == "mailpit" && "${pm}" != "brew" ]]; then
+    local mailpit_bin="${PLUME_MAILPIT_BIN:-$(command -v mailpit || true)}"
+    if [[ -n "${mailpit_bin}" && -x "${mailpit_bin}" ]]; then
+      plume_info "native driver: mailpit already installed (${mailpit_bin})"
+    elif command -v curl >/dev/null 2>&1; then
+      plume_info "native driver: installing mailpit Linux binary"
+      curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | bash || return 2
+    else
+      plume_err "curl is required to install mailpit on Linux"
+      return 2
+    fi
+    plume_native_driver_post_install "${service}" || true
+    return 0
+  fi
   case "${pm}" in
     brew)
       if [[ "${service}" == "mongodb" ]]; then
@@ -600,6 +688,114 @@ plume_native_driver_start_service() {
 
   pm="$(plume_detect_package_manager)"
   os="$(plume_detect_os)"
+  if [[ "${service}" == "meilisearch" ]]; then
+    local ms_bin ms_port ms_key ms_db pid_file log_file old_pid
+    ms_bin="${PLUME_MEILISEARCH_BIN:-$(command -v meilisearch || true)}"
+    if [[ -z "${ms_bin}" || ! -x "${ms_bin}" ]]; then
+      plume_err "meilisearch binary not found; run: plumectl services install meilisearch --mode=native"
+      return 2
+    fi
+    ms_port="$(plume_native_driver_default_port meilisearch)"
+    ms_key="${PLUME_MEILISEARCH_MASTER_KEY:-plume-meili-dev-key}"
+    ms_db="$(plume_state_dir)/native/meilisearch/data.ms"
+    pid_file="$(plume_native_pid_file meilisearch)"
+    log_file="$(plume_service_log_file meilisearch native)"
+    mkdir -p "$(dirname "${ms_db}")" "$(dirname "${log_file}")"
+    if [[ -f "${pid_file}" ]]; then
+      old_pid="$(cat "${pid_file}" 2>/dev/null || true)"
+      if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
+        plume_info "native driver: meilisearch already running pid=${old_pid}"
+        return 0
+      fi
+    fi
+    plume_native_detach_daemon "${pid_file}" "${log_file}" \
+      "${ms_bin}" --http-addr "127.0.0.1:${ms_port}" --db-path "${ms_db}" --master-key "${ms_key}" || return 2
+    plume_info "native driver: started meilisearch on 127.0.0.1:${ms_port} pid=$(cat "${pid_file}" 2>/dev/null || echo '?')"
+    return 0
+  fi
+
+  if [[ "${service}" == "minio" ]]; then
+    local minio_bin minio_port console_port minio_data root_user root_pass pid_file log_file old_pid
+    minio_bin="${PLUME_MINIO_BIN:-$(command -v minio || true)}"
+    if [[ -z "${minio_bin}" || ! -x "${minio_bin}" ]]; then
+      plume_err "minio binary not found; run: plumectl services install minio --mode=native"
+      return 2
+    fi
+    minio_port="$(plume_native_driver_default_port minio)"
+    console_port="${PLUME_MINIO_CONSOLE_PORT:-9001}"
+    minio_data="$(plume_state_dir)/native/minio/data"
+    root_user="${PLUME_MINIO_ROOT_USER:-minioadmin}"
+    root_pass="${PLUME_MINIO_ROOT_PASSWORD:-minioadmin}"
+    pid_file="$(plume_native_pid_file minio)"
+    log_file="$(plume_service_log_file minio native)"
+    mkdir -p "${minio_data}" "$(dirname "${log_file}")"
+    if [[ -f "${pid_file}" ]]; then
+      old_pid="$(cat "${pid_file}" 2>/dev/null || true)"
+      if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
+        plume_info "native driver: minio already running pid=${old_pid}"
+        return 0
+      fi
+    fi
+    MINIO_ROOT_USER="${root_user}" MINIO_ROOT_PASSWORD="${root_pass}" \
+      plume_native_detach_daemon "${pid_file}" "${log_file}" \
+        "${minio_bin}" server "${minio_data}" --address "127.0.0.1:${minio_port}" --console-address "127.0.0.1:${console_port}" || return 2
+    plume_info "native driver: started minio api=127.0.0.1:${minio_port} console=127.0.0.1:${console_port} pid=$(cat "${pid_file}" 2>/dev/null || echo '?')"
+    return 0
+  fi
+
+  if [[ "${service}" == "reverb" ]]; then
+    local php_bin proj_dir rev_port pid_file log_file old_pid
+    php_bin="${PLUME_PHP_BIN:-$(command -v php || true)}"
+    if [[ -z "${php_bin}" || ! -x "${php_bin}" ]]; then
+      plume_err "php CLI not found for native reverb"
+      return 2
+    fi
+    proj_dir="${PLUME_REVERB_PROJECT_PATH:-$(pwd)}"
+    if [[ ! -f "${proj_dir}/artisan" ]]; then
+      plume_err "artisan not found in ${proj_dir}; set PLUME_REVERB_PROJECT_PATH=/path/to/laravel"
+      return 2
+    fi
+    rev_port="$(plume_native_driver_default_port reverb)"
+    pid_file="$(plume_native_pid_file reverb)"
+    log_file="$(plume_service_log_file reverb native)"
+    mkdir -p "$(dirname "${log_file}")"
+    if [[ -f "${pid_file}" ]]; then
+      old_pid="$(cat "${pid_file}" 2>/dev/null || true)"
+      if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
+        plume_info "native driver: reverb already running pid=${old_pid}"
+        return 0
+      fi
+    fi
+    plume_native_detach_daemon "${pid_file}" "${log_file}" \
+      "${php_bin}" "${proj_dir}/artisan" reverb:start --host=127.0.0.1 --port="${rev_port}" || return 2
+    plume_info "native driver: started reverb on 127.0.0.1:${rev_port} pid=$(cat "${pid_file}" 2>/dev/null || echo '?')"
+    return 0
+  fi
+
+  if [[ "${service}" == "mailpit" && "${pm}" != "brew" ]]; then
+    local mailpit_bin http_port smtp_port pid_file log_file old_pid
+    mailpit_bin="${PLUME_MAILPIT_BIN:-$(command -v mailpit || true)}"
+    if [[ -z "${mailpit_bin}" || ! -x "${mailpit_bin}" ]]; then
+      plume_err "mailpit binary not found; run: plumectl services install mailpit --mode=native"
+      return 2
+    fi
+    http_port="$(plume_native_driver_default_port mailpit)"
+    smtp_port="${PLUME_MAILPIT_SMTP_PORT:-1025}"
+    pid_file="$(plume_native_pid_file mailpit)"
+    log_file="$(plume_service_log_file mailpit native)"
+    if [[ -f "${pid_file}" ]]; then
+      old_pid="$(cat "${pid_file}" 2>/dev/null || true)"
+      if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
+        plume_info "native driver: mailpit already running pid=${old_pid}"
+        return 0
+      fi
+    fi
+    mkdir -p "$(dirname "${log_file}")"
+    plume_native_detach_daemon "${pid_file}" "${log_file}" \
+      "${mailpit_bin}" --listen "127.0.0.1:${http_port}" --smtp "127.0.0.1:${smtp_port}" || return 2
+    plume_info "native driver: started mailpit on http=127.0.0.1:${http_port} smtp=127.0.0.1:${smtp_port} pid=$(cat "${pid_file}" 2>/dev/null || echo '?')"
+    return 0
+  fi
   case "${pm}" in
     brew)
       local svc
@@ -683,6 +879,14 @@ plume_native_driver_stop_service() {
   local pm os
   pm="$(plume_detect_package_manager)"
   os="$(plume_detect_os)"
+  if [[ "${service}" == "meilisearch" || "${service}" == "minio" || "${service}" == "reverb" ]]; then
+    plume_native_driver_stop_npm_service "${service}"
+    return 0
+  fi
+  if [[ "${service}" == "mailpit" && "${pm}" != "brew" ]]; then
+    plume_native_driver_stop_npm_service mailpit
+    return 0
+  fi
   case "${pm}" in
     brew)
       local svc
@@ -830,6 +1034,39 @@ plume_native_driver_health_probe() {
     horizon)
       plume_native_horizon_health
       ;;
+    meilisearch)
+      plume_native_driver_is_mock && return 0
+      port="$(plume_native_driver_default_port meilisearch 2>/dev/null || echo 7700)"
+      if command -v curl >/dev/null 2>&1; then
+        local ms_code
+        ms_code="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 2 "http://127.0.0.1:${port}/health" 2>/dev/null || true)"
+        case "${ms_code}" in 2??) return 0 ;; esac
+      fi
+      local ms_pid_file ms_pid
+      ms_pid_file="$(plume_native_pid_file meilisearch)"
+      ms_pid="$(cat "${ms_pid_file}" 2>/dev/null || true)"
+      [[ -n "${ms_pid}" ]] && kill -0 "${ms_pid}" 2>/dev/null
+      ;;
+    minio)
+      plume_native_driver_is_mock && return 0
+      port="$(plume_native_driver_default_port minio 2>/dev/null || echo 9000)"
+      if command -v curl >/dev/null 2>&1; then
+        local mn_code
+        mn_code="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 2 "http://127.0.0.1:${port}/minio/health/live" 2>/dev/null || true)"
+        case "${mn_code}" in 2??) return 0 ;; esac
+      fi
+      local mn_pid_file mn_pid
+      mn_pid_file="$(plume_native_pid_file minio)"
+      mn_pid="$(cat "${mn_pid_file}" 2>/dev/null || true)"
+      [[ -n "${mn_pid}" ]] && kill -0 "${mn_pid}" 2>/dev/null
+      ;;
+    reverb)
+      plume_native_driver_is_mock && return 0
+      local rv_pid_file rv_pid
+      rv_pid_file="$(plume_native_pid_file reverb)"
+      rv_pid="$(cat "${rv_pid_file}" 2>/dev/null || true)"
+      [[ -n "${rv_pid}" ]] && kill -0 "${rv_pid}" 2>/dev/null
+      ;;
     *)
       return 1
       ;;
@@ -840,9 +1077,17 @@ plume_native_driver_service_url() {
   local service="$1"
   local port scheme="http"
   case "${service}" in
-    phpmyadmin|pgadmin|mongo_webui|redis_webui|mailpit)
+    phpmyadmin|pgadmin|mongo_webui|redis_webui|mailpit|meilisearch)
       port="$(plume_native_driver_default_port "${service}" 2>/dev/null || plume_service_default_port "${service}")"
       printf '%s://127.0.0.1:%s' "${scheme}" "${port}"
+      ;;
+    minio)
+      port="${PLUME_MINIO_CONSOLE_PORT:-9001}"
+      printf '%s://127.0.0.1:%s' "${scheme}" "${port}"
+      ;;
+    reverb)
+      port="$(plume_native_driver_default_port reverb 2>/dev/null || echo 8080)"
+      printf 'ws://127.0.0.1:%s' "${port}"
       ;;
     rabbitmq)
       port="${PLUME_RABBITMQ_MANAGEMENT_PORT:-15672}"

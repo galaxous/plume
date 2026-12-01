@@ -113,8 +113,8 @@ plume_native_redis_ensure_include() {
     ' "${main_conf}" > "${tmp}"
     if ! cmp -s "${main_conf}" "${tmp}"; then
       backup="${main_conf}.plume-backup-$(date +%Y%m%d%H%M%S)"
-      cp "${main_conf}" "${backup}"
-      mv "${tmp}" "${main_conf}"
+      cp "${main_conf}" "${backup}" || { rm -f "${tmp}"; return 1; }
+      mv -f "${tmp}" "${main_conf}"
       plume_info "native redis: updated include path in ${main_conf} (backup: ${backup})"
     else
       rm -f "${tmp}"

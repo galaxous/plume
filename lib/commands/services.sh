@@ -3742,7 +3742,7 @@ cmd_services_credentials() {
     return 2
   fi
   case "${service}" in
-    postgres|mariadb|mysql|mongodb|redis|rabbitmq|memcached|mongo_webui|redis_webui|phpmyadmin|pgadmin|mailpit) ;;
+    postgres|mariadb|mysql|mongodb|redis|rabbitmq|memcached|mongo_webui|redis_webui|phpmyadmin|pgadmin|mailpit|meilisearch|minio) ;;
     *)
       plume_err "credentials not supported for service: ${service}"
       return 2

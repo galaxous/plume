@@ -1,0 +1,77 @@
+.TH PLUMECTL 1 "2026-12-02" "Plume" "User Commands"
+.SH NAME
+plumectl \- Plume Laravel local and production operations CLI (alias: plume)
+.SH SYNOPSIS
+.B plumectl
+[\fIGLOBAL OPTIONS\fR]
+\fICOMMAND\fR
+[\fISUBCOMMAND\fR]
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B plumectl
+is a 3-mode (\fBnative\fR, \fBdocker-lite\fR, \fBlaradock-bridge\fR) operations utility for Laravel projects on macOS and Linux. It manages multi-version PHP and shims, local sites (nginx, apache2, caddy), wildcard \fB*.test\fR DNS, trusted local HTTPS certificates, native stack services (MariaDB, MySQL, PostgreSQL, Redis, Memcached, RabbitMQ, MongoDB, Mailpit, Meilisearch, MinIO, Supervisor, Horizon, Reverb), backups, deployments, and diagnostics.
+.SH GLOBAL OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show command usage and exit.
+.TP
+.BR \-v ", " \-\-version
+Print the CLI version from \fBVERSION\fR and exit.
+.TP
+.B \-\-json
+Emit structured JSON output for supported commands.
+.TP
+.B \-\-yes
+Confirm guarded critical operations non-interactively.
+.TP
+.B \-\-quiet
+Suppress informational logs.
+.TP
+.BI \-\-env\-file " PATH"
+Load environment overrides from \fIPATH\fR instead of \fI~/.config/plume/.env\fR.
+.SH CORE COMMANDS
+.TP
+.B version
+Print CLI version (fast-path, zero side effects).
+.TP
+.B completion \fIbash|zsh|fish\fR
+Generate shell tab-completion script for \fBplumectl\fR and \fBplume\fR.
+.TP
+.B init \fIshell|host|onboarding|permissions\fR
+Bootstrap shell shims, host profile, first-run checklist, or macOS permissions.
+.TP
+.B mode \fIcurrent|context|use|path\fR
+Inspect or switch runtime mode and workspace path.
+.TP
+.B site \fIadd|update|publish|list|check|remove|modes\fR
+Register and publish local web server sites with optional TLS and Horizon.
+.TP
+.B services \fIsupported|status|install|up|down|restart|health|logs|use|url|credentials\fR
+Orchestrate native, docker-lite, or laradock-bridge stack services.
+.TP
+.B php \fIlist|install|use|alias|ext|shim\fR
+Manage multi-version native PHP installations, extensions, and CLI shims.
+.TP
+.B dns \fIstatus|install|uninstall\fR
+Configure wildcard \fB*.test\fR local DNS via dnsmasq and OS resolver.
+.TP
+.B security \fIcheck|secrets|cert\fR
+Run security checks, manage local secrets, trust a local Root CA, and issue TLS certs.
+.TP
+.B composer|npm|node \fI[args...]\fR
+Run Composer, npm, or Node in the project workspace with site-matched PHP.
+.TP
+.B doctor \fIcheck|services|ports|php|php-ext|web|supervisor|workspace|host|onboarding\fR
+Run environment and runtime diagnostics.
+.SH FILES
+.TP
+.I ~/.config/plume/.env
+Global Plume environment overrides.
+.TP
+.I ~/.config/plume/services.yml
+Native stack service manifest.
+.TP
+.I ~/.config/plume/sites/
+Registered site definitions.
+.SH SEE ALSO
+Full documentation: https://galaxous.github.io/plume/

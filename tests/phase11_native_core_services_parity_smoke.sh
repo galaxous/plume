@@ -15,6 +15,7 @@ mkdir -p "${HOME_DIR}" "${STATE_DIR}" "${SITE_REGISTRY}" "${PROJECT_DIR}/public"
 mkdir -p "${HOME_DIR}/.config/plume"
 : > "${HOME_DIR}/.config/plume/.env"
 printf '<?php echo "pma";\n' > "${PMA_SHARE}/index.php"
+printf '# mock redis.conf\n' > "${TMP_ROOT}/redis.conf"
 
 cleanup() {
   if [[ -f "${STATE_DIR}/native-pids/phpmyadmin.pid" ]]; then
@@ -43,6 +44,9 @@ BASE_ENV=(
   "PLUME_NATIVE_NGINX_ENSURE_ON_PUBLISH=false"
   "PLUME_SITE_NGINX_STRICT=false"
   "PLUME_SITE_NGINX_STRICT_ON_RELOAD=false"
+  "PLUME_NATIVE_HOST_INSTALL_DRIVER=mock"
+  "PLUME_PHP_FPM_VERIFY_AFTER_START=false"
+  "PLUME_NATIVE_REDIS_MAIN_CONF=${TMP_ROOT}/redis.conf"
 )
 
 assert_ok() {
@@ -179,6 +183,6 @@ assert_ok "laravel-horizon starts with supervisor enabled" \
 assert_ok "redis start native" \
   env "${BASE_ENV[@]}" PLUME_REDIS_ENABLED=true ./plume.sh services up redis --mode=native
 assert_ok "redis status visible in native" \
-  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' PLUME_REDIS_ENABLED=true ./plume.sh services status --mode=native | grep -Eq '^redis[[:space:]]+true[[:space:]]+true'"
+  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' PLUME_NATIVE_HOST_INSTALL_DRIVER=mock PLUME_REDIS_ENABLED=true ./plume.sh services status --mode=native | grep -Eq '^redis[[:space:]]+true[[:space:]]+true'"
 
 echo "phase11-native-core-services-parity-smoke:ok"

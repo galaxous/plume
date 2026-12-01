@@ -53,12 +53,13 @@ plumectl doctor web
 Step-by-step guide (Homebrew + Linux distros + Packagist): **[docs/operations/install.md](docs/operations/install.md)**
 
 ```bash
-# macOS
-brew tap galaxous/plume https://github.com/galaxous/plume && brew install plumectl
+# Universal one-command install / update (macOS signed DMG + Linux .deb/.rpm/script)
+curl -fsSL https://raw.githubusercontent.com/galaxous/plume/main/packaging/install.sh | bash
 
-# Linux (Debian/Ubuntu/Fedora/…)
-curl -fsSL https://raw.githubusercontent.com/galaxous/plume/main/packaging/linux/install.sh | \
-  sudo env PLUME_REF=v0.3.0 PREFIX=/usr/local bash
+# macOS (Homebrew Formula or Cask)
+brew tap galaxous/plume https://github.com/galaxous/plume
+brew install plumectl          # CLI formula
+# or: brew install --cask plume  # signed Plume.app + plumectl/plume CLI
 
 # Composer (macOS + Linux)
 composer global require galaxous/laravel-plume

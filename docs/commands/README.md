@@ -13,7 +13,9 @@ Commands are documented one file each. Every file should include these headings:
 
 - `_TEMPLATE.md`
 - `backup.md`
+- `completion.md`
 - `deploy.md`
+- `dns.md`
 - `env.md`
 - `global.md`
 - `init.md`

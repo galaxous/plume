@@ -35,6 +35,7 @@ FORMULA_FILES=(
   "${ROOT_DIR}/Formula/plumectl.rb"
   "${ROOT_DIR}/packaging/homebrew/plumectl.rb"
 )
+CASK_FILE="${ROOT_DIR}/Casks/plume.rb"
 
 patch_formula() {
   local file="$1"
@@ -68,6 +69,20 @@ for f in "${FORMULA_FILES[@]}"; do
   patch_formula "${f}"
   echo "Synced formula version/url → ${f}"
 done
+
+if [[ -f "${CASK_FILE}" ]]; then
+  tmp_cask="$(mktemp)"
+  awk -v ver="${VERSION}" '
+    /^[[:space:]]*version[[:space:]]+"/ {
+      match($0, /^[[:space:]]*/)
+      printf "%sversion \"%s\"\n", substr($0, 1, RLENGTH), ver
+      next
+    }
+    { print }
+  ' "${CASK_FILE}" > "${tmp_cask}"
+  mv -f "${tmp_cask}" "${CASK_FILE}"
+  echo "Synced cask version → ${CASK_FILE}"
+fi
 
 # Idempotent sanity
 current="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"

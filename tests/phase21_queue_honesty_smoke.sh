@@ -56,37 +56,31 @@ echo "${STATUS}" | grep -q 'healthy' || {
 }
 echo "[PASS] horizon native mock driver (not registry-only)"
 
+# D-162: meilisearch and minio are now real native host drivers (not toggle-only).
 MEILI_OUT="$(env "${BASE_ENV[@]}" PLUME_MEILISEARCH_ENABLED=true \
   ./plume.sh services up meilisearch --mode=native 2>&1)" || {
-  echo "[FAIL] meilisearch up should succeed as toggle-only" >&2
+  echo "[FAIL] meilisearch up should succeed with mock driver" >&2
   printf '%s\n' "${MEILI_OUT}" >&2
   exit 1
 }
-echo "${MEILI_OUT}" | grep -qi 'toggle-only' || {
-  echo "[FAIL] expected toggle-only warn for meilisearch" >&2
+if echo "${MEILI_OUT}" | grep -qi 'toggle-only'; then
+  echo "[FAIL] meilisearch should no longer warn toggle-only (D-162)" >&2
   printf '%s\n' "${MEILI_OUT}" >&2
   exit 1
-}
-MEILI_ST="$(env "${BASE_ENV[@]}" PLUME_MEILISEARCH_ENABLED=true \
-  ./plume.sh services status meilisearch --mode=native 2>/dev/null | grep '^meilisearch' || true)"
-echo "${MEILI_ST}" | grep -q 'registry' || {
-  echo "[FAIL] meilisearch health should be registry" >&2
-  printf '%s\n' "${MEILI_ST}" >&2
-  exit 1
-}
-echo "[PASS] meilisearch toggle-only honesty"
+fi
+echo "[PASS] meilisearch native mock driver (not toggle-only)"
 
 MINIO_OUT="$(env "${BASE_ENV[@]}" PLUME_MINIO_ENABLED=true \
   ./plume.sh services up minio --mode=native 2>&1)" || {
-  echo "[FAIL] minio up should succeed as toggle-only" >&2
+  echo "[FAIL] minio up should succeed with mock driver" >&2
   printf '%s\n' "${MINIO_OUT}" >&2
   exit 1
 }
-echo "${MINIO_OUT}" | grep -qi 'toggle-only' || {
-  echo "[FAIL] expected toggle-only warn for minio" >&2
+if echo "${MINIO_OUT}" | grep -qi 'toggle-only'; then
+  echo "[FAIL] minio should no longer warn toggle-only (D-162)" >&2
   printf '%s\n' "${MINIO_OUT}" >&2
   exit 1
-}
-echo "[PASS] minio toggle-only honesty"
+fi
+echo "[PASS] minio native mock driver (not toggle-only)"
 
 echo "phase21-queue-honesty-smoke:ok"

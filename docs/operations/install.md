@@ -69,13 +69,14 @@ If there is no tag yet: `brew install --HEAD --formula ./packaging/homebrew/plum
    plumectl version
    ```
 
-### A5. Linux distribution surface (distro-agnostic)
+### A5. Linux distribution surface (`.deb` / `.rpm` + distro-agnostic)
 
-There is no separate `.deb`/`.rpm` for Debian/Ubuntu **or** RHEL/Fedora yet; official Linux paths:
+GitHub Releases automatically publish `.deb` (Debian/Ubuntu) and `.rpm` (RHEL/Fedora) packages built via `nfpm` (D-163), including `plumectl`, `plume` alias, shell completions (`bash`/`zsh`/`fish`), and `man plumectl`:
 
 | Path | Who for |
 |-----|----------|
-| `packaging/linux/install.sh` | One-command install (PREFIX) |
+| GitHub Release `.deb` / `.rpm` | Debian/Ubuntu (`sudo apt install ./plumectl_*.deb`) and RHEL/Fedora (`sudo dnf install ./plumectl-*.rpm`) |
+| `packaging/linux/install.sh` | One-command install (PREFIX, any Linux distro) |
 | `composer global require` | Server/dev with PHP/Composer |
 | `git clone` + `make install` | Contribution / development |
 
@@ -225,6 +226,27 @@ which plumectl
 plumectl doctor workspace
 plumectl doctor check --mode=native
 plumectl init onboarding
+```
+
+Shell completions (optional; Homebrew installs them automatically):
+
+```bash
+# Bash (~/.bashrc)
+eval "$(plumectl completion bash)"
+
+# Zsh (~/.zshrc)
+eval "$(plumectl completion zsh)"
+
+# Fish
+plumectl completion fish > ~/.config/fish/completions/plumectl.fish
+```
+
+Uninstall (when installed via `install.sh`):
+
+```bash
+PREFIX=/usr/local bash packaging/linux/install.sh --uninstall
+# or for user prefix:
+PREFIX="$HOME/.local" bash packaging/linux/install.sh --uninstall
 ```
 
 macOS extra: `plumectl init permissions --interactive`  

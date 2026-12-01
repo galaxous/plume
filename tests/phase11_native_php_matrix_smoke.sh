@@ -17,6 +17,9 @@ trap cleanup EXIT
 BASE_ENV=(
   "HOME=${HOME_DIR}"
   "PLUME_STATE_DIR=${STATE_DIR}"
+  "PLUME_NATIVE_HOST_INSTALL_DRIVER=mock"
+  "PLUME_PHP_NATIVE_INSTALL_DRIVER=mock"
+  "PLUME_PHP_FPM_VERIFY_AFTER_START=false"
 )
 
 assert_ok() {
@@ -51,11 +54,11 @@ assert_ok "php install custom version 8.4" env "${BASE_ENV[@]}" ./plume.sh php i
 assert_ok "php use custom version 8.4" env "${BASE_ENV[@]}" ./plume.sh php use 8.4
 # [INFO] start hook … [version=…] is on stderr (D-157) — capture both streams.
 assert_ok "services up php uses default 8.4" \
-  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' ./plume.sh services up php --mode=native >/tmp/plume-phase11-php.out 2>&1 && grep -q 'version=8.4' /tmp/plume-phase11-php.out"
+  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' PLUME_NATIVE_HOST_INSTALL_DRIVER=mock PLUME_PHP_NATIVE_INSTALL_DRIVER=mock PLUME_PHP_FPM_VERIFY_AFTER_START=false ./plume.sh services up php --mode=native >/tmp/plume-phase11-php.out 2>&1 && grep -q 'version=8.4' /tmp/plume-phase11-php.out"
 
 assert_ok "php alias set php84x -> 8.4" env "${BASE_ENV[@]}" ./plume.sh php alias set php84x 8.4
 assert_ok "services up php with custom alias" \
-  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' ./plume.sh services up php --mode=native --version=php84x >/tmp/plume-phase11-php-alias.out 2>&1 && grep -q 'version=8.4' /tmp/plume-phase11-php-alias.out"
+  bash -lc "env HOME='${HOME_DIR}' PLUME_STATE_DIR='${STATE_DIR}' PLUME_NATIVE_HOST_INSTALL_DRIVER=mock PLUME_PHP_NATIVE_INSTALL_DRIVER=mock PLUME_PHP_FPM_VERIFY_AFTER_START=false ./plume.sh services up php --mode=native --version=php84x >/tmp/plume-phase11-php-alias.out 2>&1 && grep -q 'version=8.4' /tmp/plume-phase11-php-alias.out"
 
 assert_fail_code 2 "invalid php version blocked" env "${BASE_ENV[@]}" ./plume.sh php install eight.four
 assert_fail_code 2 "unsupported alias version blocked" env "${BASE_ENV[@]}" ./plume.sh services up php --mode=native --version=php999

@@ -7,9 +7,15 @@ cd "${ROOT_DIR}"
 TMP_ROOT="$(mktemp -d)"
 STATE_DIR="${TMP_ROOT}/state"
 HOME_DIR="${TMP_ROOT}/home"
-mkdir -p "${STATE_DIR}" "${HOME_DIR}"
-mkdir -p "${HOME_DIR}/.config/plume"
+MOCK_BIN="${TMP_ROOT}/bin"
+mkdir -p "${STATE_DIR}" "${HOME_DIR}/.config/plume" "${MOCK_BIN}"
 : > "${HOME_DIR}/.config/plume/.env"
+
+cat > "${MOCK_BIN}/brew" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+chmod +x "${MOCK_BIN}/brew"
 
 cleanup() {
   rm -rf "${TMP_ROOT}"
@@ -18,6 +24,7 @@ trap cleanup EXIT
 
 BASE_ENV=(
   "HOME=${HOME_DIR}"
+  "PATH=${MOCK_BIN}:${PATH}"
   "PLUME_STATE_DIR=${STATE_DIR}"
   "PLUME_HORIZON_REQUIRE_SUPERVISOR=false"
   "PLUME_SKIP_ON_FIRST_RUN_PROVISION=true"

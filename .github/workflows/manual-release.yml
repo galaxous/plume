@@ -77,7 +77,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add VERSION Formula/plumectl.rb packaging/homebrew/plumectl.rb
+          git add VERSION Formula/plumectl.rb packaging/homebrew/plumectl.rb Casks/plume.rb
           if git diff --staged --quiet; then
             echo "VERSION + formulas already at ${RELEASE_TAG#v} — skip commit"
           else
@@ -96,3 +96,81 @@ jobs:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           tag: "${{ steps.tag-generation.outputs.tag }}"
           prerelease: ${{ github.event.inputs.create_as_prerelease }}
+
+      - name: Build and upload .deb / .rpm packages (nfpm)
+        if: ${{ steps.tag-generation.outputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag-generation.outputs.tag }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/goreleaser/nfpm/releases/latest/download/nfpm_Linux_x86_64.tar.gz | tar -xz -C /tmp nfpm
+          sudo mv /tmp/nfpm /usr/local/bin/nfpm
+          bash ./packaging/linux/build-packages.sh --out-dir=dist/packages
+          gh release upload "${RELEASE_TAG}" dist/packages/*.deb dist/packages/*.rpm --clobber
+
+      - name: Sync Homebrew formula sha256 on main (without retag)
+        if: ${{ steps.tag-generation.outputs.tag != '' }}
+        env:
+          RELEASE_TAG: ${{ steps.tag-generation.outputs.tag }}
+        run: |
+          set -euo pipefail
+          bash ./packaging/homebrew/update-sha256.sh "${RELEASE_TAG}"
+          git add Formula/plumectl.rb packaging/homebrew/plumectl.rb
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update Homebrew sha256 for ${RELEASE_TAG}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+    outputs:
+      tag: ${{ steps.tag-generation.outputs.tag }}
+
+  macos-dmg:
+    needs: release
+    if: ${{ needs.release.outputs.tag != '' }}
+    name: Build & Upload Signed macOS DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - name: Import Persistent Code Signing Certificate (if configured)
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: |
+          if [[ -n "$MACOS_CERTIFICATE" && -n "$MACOS_CERTIFICATE_PWD" ]]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/plume-signing.keychain-db"
+            KEYCHAIN_PASS="ci-temp-keychain-pass"
+            echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$RUNNER_TEMP/certificate.p12" \
+              -P "$MACOS_CERTIFICATE_PWD" \
+              -A -t cert -f pkcs12 \
+              -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            rm -f "$RUNNER_TEMP/certificate.p12"
+            security find-identity -v -p codesigning
+          fi
+
+      - name: Build Signed Universal macOS DMG
+        env:
+          APP_VERSION: ${{ needs.release.outputs.tag }}
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          chmod +x packaging/macos/build-dmg.sh
+          bash ./packaging/macos/build-dmg.sh --out-dir=dist/dmg
+
+      - name: Upload DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          gh release upload "${RELEASE_TAG}" dist/dmg/*.dmg --clobber

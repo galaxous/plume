@@ -17,6 +17,48 @@ SCRIPT_PATH="$(plume_resolve_script_path)"
 SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_PATH}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+# Fast-path for lightweight, side-effect-free commands (D-160).
+# Avoids sourcing all ~45 modules and initializing ~/.config/plume or SQLite.
+# shellcheck source=../lib/common/log.sh
+source "${ROOT_DIR}/lib/common/log.sh"
+# shellcheck source=../lib/common/cli.sh
+source "${ROOT_DIR}/lib/common/cli.sh"
+
+plume_parse_global_flags "$@"
+_plume_fast_cmd="${PLUME_PARSED_ARGS[0]:-help}"
+
+if [[ "${PLUME_GLOBAL_VERSION}" == "true" ]]; then
+  # shellcheck source=../lib/commands/help.sh
+  source "${ROOT_DIR}/lib/commands/help.sh"
+  cmd_version
+  exit 0
+fi
+
+case "${_plume_fast_cmd}" in
+  version|--version|-v)
+    # shellcheck source=../lib/commands/help.sh
+    source "${ROOT_DIR}/lib/commands/help.sh"
+    cmd_version
+    exit 0
+    ;;
+  help|-h|--help)
+    # shellcheck source=../lib/commands/help.sh
+    source "${ROOT_DIR}/lib/commands/help.sh"
+    cmd_help
+    exit 0
+    ;;
+  completion)
+    # shellcheck source=../lib/commands/completion.sh
+    source "${ROOT_DIR}/lib/commands/completion.sh"
+    if [[ ${#PLUME_PARSED_ARGS[@]} -gt 1 ]]; then
+      cmd_completion "${PLUME_PARSED_ARGS[@]:1}"
+    else
+      cmd_completion
+    fi
+    exit $?
+    ;;
+esac
+
 # shellcheck source=../lib/bootstrap.sh
 source "${ROOT_DIR}/lib/bootstrap.sh"
 

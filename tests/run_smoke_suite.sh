@@ -142,6 +142,10 @@ run_ci_release_suite() {
   run_step "phase26-supervisor-brew-ini" "phase26_supervisor_brew_ini_smoke.sh"
   run_step "phase27-workspace-composer-npm" "phase27_workspace_composer_npm_smoke.sh"
   run_step "phase28-release-version" "phase28_release_version_smoke.sh"
+  run_step "phase29-utility-foundation" "phase29_utility_foundation_smoke.sh"
+  run_step "phase30-dx-linux-parity" "phase30_dx_linux_parity_smoke.sh"
+  run_step "phase31-ecosystem-services" "phase31_ecosystem_services_smoke.sh"
+  run_step "phase32-v1-packaging" "phase32_v1_packaging_smoke.sh"
 }
 
 run_phase11_full_suite() {

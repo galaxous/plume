@@ -24,13 +24,17 @@ class Plumectl < Formula
   head "https://github.com/galaxous/plume.git", branch: "main"
 
   def install
-    # Keep bin/ + lib/ + VERSION + templates layout so symlink resolve works.
-    libexec.install Dir["*"]
+    # Install only runtime payload (skip tests/, docs/, implementation/) so symlink resolve works.
+    libexec.install "bin", "lib", "templates", "VERSION", "LICENSE", "README.md"
+    libexec.install ".env.example" if File.exist?(".env.example")
     bin.install_symlink libexec/"bin/plumectl"
     bin.install_symlink libexec/"bin/plumectl" => "plume"
+    man1.install "packaging/man/plumectl.1" if File.exist?("packaging/man/plumectl.1")
+    generate_completions_from_executable(bin/"plumectl", "completion")
   end
 
   test do
     assert_match version.to_s, shell_output("#{bin}/plumectl version")
+    assert_match "complete -F _plumectl_completions", shell_output("#{bin}/plumectl completion bash")
   end
 end

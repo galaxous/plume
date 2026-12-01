@@ -1,0 +1,48 @@
+name: "plumectl"
+arch: "all"
+platform: "linux"
+version: "${PLUME_PKG_VERSION}"
+section: "devel"
+priority: "optional"
+maintainer: "Plume Contributors <https://github.com/galaxous/plume>"
+description: |
+  Plume — Laravel local and production ops CLI (native / docker-lite / laradock-bridge).
+  Installs plumectl, plume alias, shell completions (bash/zsh/fish), and plumectl(1) man page.
+vendor: "Plume"
+homepage: "https://github.com/galaxous/plume"
+license: "MIT"
+
+depends:
+  - bash
+  - curl
+  - openssl
+
+recommends:
+  - sqlite3
+  - git
+
+contents:
+  - src: "${PLUME_STAGE_DIR}/libexec/plume/**"
+    dst: "/usr/libexec/plume"
+  - src: "/usr/libexec/plume/bin/plumectl"
+    dst: "/usr/bin/plumectl"
+    type: symlink
+  - src: "/usr/bin/plumectl"
+    dst: "/usr/bin/plume"
+    type: symlink
+  - src: "${PLUME_STAGE_DIR}/completions/plumectl.bash"
+    dst: "/usr/share/bash-completion/completions/plumectl"
+    file_info:
+      mode: 0644
+  - src: "${PLUME_STAGE_DIR}/completions/_plumectl"
+    dst: "/usr/share/zsh/site-functions/_plumectl"
+    file_info:
+      mode: 0644
+  - src: "${PLUME_STAGE_DIR}/completions/plumectl.fish"
+    dst: "/usr/share/fish/vendor_completions.d/plumectl.fish"
+    file_info:
+      mode: 0644
+  - src: "${PLUME_STAGE_DIR}/man/plumectl.1"
+    dst: "/usr/share/man/man1/plumectl.1"
+    file_info:
+      mode: 0644

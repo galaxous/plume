@@ -25,7 +25,10 @@ plume_native_host_provision_service_wants() {
     return 1
   fi
   if [[ "${service}" == "mailpit" ]] && plume_native_host_provision_supported mailpit; then
-    if [[ "$(plume_detect_package_manager)" == "brew" ]]; then
+    case "$(plume_detect_package_manager)" in
+      brew|apt|dnf) return 0 ;;
+    esac
+    if plume_native_driver_is_mock; then
       return 0
     fi
     return 1
@@ -44,10 +47,7 @@ plume_native_host_resolve_service() {
   if [[ "${service}" == "web" ]]; then
     case "${PLUME_WEB_SERVER_DRIVER:-nginx}" in
       apache2) echo "apache2" ;;
-      caddy)
-        plume_warn "native host provision: caddy not automated; use nginx or apache2 driver"
-        return 1
-        ;;
+      caddy) echo "caddy" ;;
       nginx|*) echo "nginx" ;;
     esac
     return 0
@@ -144,11 +144,11 @@ plume_native_host_health_probe() {
 }
 
 # Registry-only: no native brew/npm driver. health=registry (D-113, D-146).
-# Horizon/supervisor are real host drivers as of D-147 (php_worker stays toggle-only).
+# Horizon/supervisor (D-147) and meilisearch/minio/reverb (D-162) are real host drivers; php_worker stays toggle-only.
 plume_native_host_registry_only_service() {
   local service="$1"
   case "${service}" in
-    php_worker|meilisearch|minio) return 0 ;;
+    php_worker) return 0 ;;
   esac
   return 1
 }

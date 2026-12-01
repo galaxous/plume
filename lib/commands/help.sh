@@ -19,6 +19,7 @@ GLOBAL OPTIONS:
 COMMANDS:
   help                       Show help
   version                    Show version
+  completion <bash|zsh|fish> Generate shell completion script for plumectl/plume
   context                    Show global context (mode/path/lock) in one table
   env where|init|set          Show/init/set global plume env (~/.config/plume/.env)
   init shell                 Configure shell rc to auto-enable plume php shims
@@ -104,10 +105,14 @@ COMMANDS:
                              OS/firewall security preflight snapshot
   security secrets list|get|set|unset|generate ...
                              Local secret store baseline under state directory
+  security cert trust-ca [--backend=auto|mkcert|openssl] [--dry-run]
+                             Install trusted local CA (mkcert or Plume Root CA)
   security cert issue --domains=d1,d2 [--days=30] [--name=id]
-                             Issue local multi-domain self-signed certificate
+                             Issue local multi-domain certificate (CA-signed if trusted, else self-signed)
   security cert list|show|renew ...
                              List/show/renew local certificate artifacts
+  dns status|install|uninstall [--tld=test] [--dry-run]
+                             Manage wildcard *.test local DNS (dnsmasq + OS resolver)
   status [service|@group] [--mode=...] [--running] [--watch[=2]]
                              Service status view (wrapper for services status)
   health [service|@group] [--mode=...] [--running] [--watch[=2]]

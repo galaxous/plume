@@ -55,6 +55,8 @@ source "${ROOT_DIR}/lib/services/native_db_hosts.sh"
 source "${ROOT_DIR}/lib/services/registry.sh"
 # shellcheck source=commands/help.sh
 source "${ROOT_DIR}/lib/commands/help.sh"
+# shellcheck source=commands/completion.sh
+source "${ROOT_DIR}/lib/commands/completion.sh"
 # shellcheck source=commands/mode.sh
 source "${ROOT_DIR}/lib/commands/mode.sh"
 # shellcheck source=commands/php.sh
@@ -87,6 +89,8 @@ source "${ROOT_DIR}/lib/commands/backup.sh"
 source "${ROOT_DIR}/lib/commands/doctor.sh"
 # shellcheck source=commands/security.sh
 source "${ROOT_DIR}/lib/commands/security.sh"
+# shellcheck source=commands/dns.sh
+source "${ROOT_DIR}/lib/commands/dns.sh"
 # shellcheck source=commands/schedule_queue.sh
 source "${ROOT_DIR}/lib/commands/schedule_queue.sh"
 # shellcheck source=commands/workspace.sh
@@ -111,7 +115,7 @@ main() {
 
   local bootstrap_cmd="${PLUME_PARSED_ARGS[0]:-help}"
   case "${bootstrap_cmd}" in
-    help|-h|--help|version|--version|-v|init|composer|npm|node) ;;
+    help|-h|--help|version|--version|-v|completion|init|composer|npm|node) ;;
     *)
       plume_services_manifest_maybe_on_first_run_provision || return $?
       ;;
@@ -141,6 +145,7 @@ main() {
   case "${cmd}" in
     help|-h|--help) cmd_help "$@" ;;
     version|--version|-v) cmd_version ;;
+    completion) cmd_completion "$@" ;;
     context) cmd_context "$@" ;;
     env) cmd_env "$@" ;;
     mode) cmd_mode "$@" ;;
@@ -159,6 +164,7 @@ main() {
     backup) cmd_backup "$@" ;;
     doctor) cmd_doctor "$@" ;;
     security) cmd_security "$@" ;;
+    dns) cmd_dns "$@" ;;
     schedule) cmd_schedule "$@" ;;
     queue) cmd_queue "$@" ;;
     composer) cmd_composer "$@" ;;

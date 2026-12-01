@@ -14,6 +14,7 @@ plumectl security secrets get APP_KEY
 plumectl security secrets list
 plumectl security secrets unset APP_KEY
 plumectl security secrets generate APP_SECRET --length=40
+plumectl security cert trust-ca [--backend=auto|mkcert|openssl] [--dry-run]
 plumectl security cert issue --domains=app.test,www.app.test --days=30
 plumectl security cert list
 plumectl security cert show <cert-id>
@@ -32,6 +33,7 @@ plumectl security cert renew <cert-id> --days=30
   - `unset <KEY>`
   - `generate <KEY> [--length=32]`
 - `cert`
+  - `trust-ca [--backend=auto|mkcert|openssl] [--dry-run]`: Initialize & install a trusted local CA (`mkcert -install` or Plume Local Root CA into macOS Keychain / Linux trust store). Once trusted, `cert issue` automatically signs site certificates with the CA (`ISSUER=plume-local-ca` or `mkcert`).
   - `issue --domains=d1,d2 [--days=30] [--name=custom-id]`
   - `list`
   - `show <id>`

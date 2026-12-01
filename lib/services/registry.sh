@@ -122,6 +122,7 @@ plume_service_default_port() {
     mailpit) echo "${PLUME_MAILPIT_PORT:-8025}" ;;
     meilisearch) echo "${PLUME_MEILISEARCH_PORT:-7700}" ;;
     minio) echo "${PLUME_MINIO_PORT:-9000}" ;;
+    reverb) echo "${PLUME_REVERB_PORT:-8080}" ;;
     *) echo "" ;;
   esac
 }
@@ -308,6 +309,7 @@ plume_docker_lite_port_env_key() {
     mailpit) echo "PLUME_MAILPIT_PORT" ;;
     meilisearch) echo "PLUME_MEILISEARCH_PORT" ;;
     minio) echo "PLUME_MINIO_PORT" ;;
+    reverb) echo "PLUME_REVERB_PORT" ;;
     *) echo "" ;;
   esac
 }
@@ -343,6 +345,7 @@ plume_docker_lite_internal_port() {
     mailpit) echo "8025" ;;
     meilisearch) echo "7700" ;;
     minio) echo "9000" ;;
+    reverb) echo "8080" ;;
     *) echo "" ;;
   esac
 }
@@ -449,6 +452,7 @@ plume_laradock_bridge_internal_port() {
     mailpit) echo "8025" ;;
     meilisearch) echo "7700" ;;
     minio) echo "9000" ;;
+    reverb) echo "8080" ;;
     *) echo "" ;;
   esac
 }
@@ -704,6 +708,7 @@ redis_webui
 mailpit
 meilisearch
 minio
+reverb
 supervisor
 horizon
 php_worker
@@ -731,6 +736,7 @@ redis_webui
 mailpit
 meilisearch
 minio
+reverb
 supervisor
 horizon
 php_worker
@@ -755,6 +761,7 @@ redis_webui
 mailpit
 meilisearch
 minio
+reverb
 supervisor
 horizon
 php_worker
@@ -789,6 +796,7 @@ plume_service_env_key() {
     mailpit) echo "PLUME_MAILPIT_ENABLED" ;;
     meilisearch) echo "PLUME_MEILISEARCH_ENABLED" ;;
     minio) echo "PLUME_MINIO_ENABLED" ;;
+    reverb) echo "PLUME_REVERB_ENABLED" ;;
     supervisor) echo "PLUME_SUPERVISOR_ENABLED" ;;
     horizon) echo "PLUME_HORIZON_ENABLED" ;;
     php_worker) echo "PLUME_PHP_WORKER_ENABLED" ;;
@@ -818,6 +826,7 @@ plume_service_version_env_key() {
     meilisearch) echo "PLUME_MEILISEARCH_VERSION" ;;
     mailpit) echo "PLUME_MAILPIT_VERSION" ;;
     minio) echo "PLUME_MINIO_VERSION" ;;
+    reverb) echo "PLUME_REVERB_VERSION" ;;
     supervisor) echo "PLUME_SUPERVISOR_VERSION" ;;
     horizon) echo "PLUME_HORIZON_VERSION" ;;
     php_worker) echo "PLUME_PHP_WORKER_VERSION" ;;
@@ -1378,7 +1387,13 @@ plume_native_php_start_fpm_service() {
   local version="$1"
   local driver
   version="$(plume_php_version_normalize "${version}")" || return 2
-  driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-$(plume_detect_package_manager)}"
+  if [[ -n "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" ]]; then
+    driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER}"
+  elif [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    driver="mock"
+  else
+    driver="$(plume_detect_package_manager)"
+  fi
   case "${driver}" in
     mock)
       local mm=""
@@ -1430,7 +1445,13 @@ plume_native_php_stop_fpm_service() {
   local version="$1"
   local driver
   version="$(plume_php_version_normalize "${version}")" || return 2
-  driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-$(plume_detect_package_manager)}"
+  if [[ -n "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" ]]; then
+    driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER}"
+  elif [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    driver="mock"
+  else
+    driver="$(plume_detect_package_manager)"
+  fi
   case "${driver}" in
     mock)
       local mm=""
@@ -1621,14 +1642,7 @@ plume_service_start_native() {
   fi
   if declare -F plume_native_host_registry_only_service >/dev/null 2>&1 \
     && plume_native_host_registry_only_service "${service}"; then
-    case "${service}" in
-      meilisearch|minio)
-        plume_warn "native ${service}: toggle-only (no host daemon); use docker-lite/laradock-bridge or wait for native driver (D-146)"
-        ;;
-      *)
-        plume_warn "native ${service}: registry-only (no host daemon); health=registry. Use docker-lite or laradock-bridge for a real worker (D-146)"
-        ;;
-    esac
+    plume_warn "native ${service}: registry-only (no host daemon); health=registry. Use docker-lite or laradock-bridge for a real worker (D-146)"
   fi
   if [[ "${service}" == "mariadb" || "${service}" == "mysql" ]]; then
     plume_native_db_brew_dual_engine_assert || return 2

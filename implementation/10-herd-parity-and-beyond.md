@@ -28,9 +28,9 @@ Goal: Guarantee that Plume delivers an experience equal to (and beyond) Laravel 
 ## Laravel Ecosystem (Optional but Planned)
 
 - [x] Mail sandbox (Mailpit native macOS; D-109) — `services install|up mailpit`, manifest `mailpit.enabled`; see [services.md](../docs/commands/services.md) (Mailpit), [services-manifest.md](../docs/operations/services-manifest.md), [services-provision.md](../docs/commands/services-provision.md)
-- [ ] Meilisearch/OpenSearch option
-- [ ] MinIO/S3-compatible local object storage
-- [ ] Websocket stack (Reverb/Soketi) runtime management
+- [x] Meilisearch native driver (Phase 31 / D-162)
+- [x] MinIO/S3-compatible local object storage native driver (Phase 31 / D-162)
+- [x] Websocket stack (Laravel Reverb) native runtime management (Phase 31 / D-162)
 - [ ] Cache/session/store driver compatibility validation
 - [x] `schedule:list`, `queue:failed` artisan wrappers (`schedule list`, `queue list`; D-112 — [schedule.md](../docs/commands/schedule.md), [queue.md](../docs/commands/queue.md))
 - [ ] `about` and other extended artisan health probes

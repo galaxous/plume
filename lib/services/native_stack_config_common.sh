@@ -48,8 +48,8 @@ plume_native_stack_config_ensure_include() {
     ' "${main_conf}" > "${tmp}"
     if ! cmp -s "${main_conf}" "${tmp}"; then
       backup="${main_conf}.plume-backup-$(date +%Y%m%d%H%M%S)"
-      cp "${main_conf}" "${backup}"
-      mv "${tmp}" "${main_conf}"
+      cp "${main_conf}" "${backup}" || { rm -f "${tmp}"; return 1; }
+      mv -f "${tmp}" "${main_conf}"
       plume_info "native config: updated include in ${main_conf} (backup: ${backup})"
     else
       rm -f "${tmp}"
@@ -97,8 +97,8 @@ plume_native_stack_config_replace_block() {
 
   if ! cmp -s "${main_conf}" "${tmp}"; then
     backup="${main_conf}.plume-backup-$(date +%Y%m%d%H%M%S)"
-    cp "${main_conf}" "${backup}"
-    mv "${tmp}" "${main_conf}"
+    cp "${main_conf}" "${backup}" || { rm -f "${tmp}"; return 1; }
+    mv -f "${tmp}" "${main_conf}"
     plume_info "native config: updated block in ${main_conf} (backup: ${backup})"
   else
     rm -f "${tmp}"
