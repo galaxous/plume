@@ -1233,6 +1233,9 @@ plume_native_php_install_host_version() {
 
 plume_native_php_verify_host_binaries() {
   local version="$1"
+  if [[ "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" == "mock" || "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    return 0
+  fi
   local cli_bin fpm_bin
   cli_bin="$(plume_php_find_cli_bin "${version}" || true)"
   fpm_bin="$(plume_php_find_fpm_bin "${version}" || true)"
