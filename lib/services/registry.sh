@@ -1210,7 +1210,13 @@ plume_native_php_install_dnf() {
 plume_native_php_install_host_version() {
   local version="$1"
   local driver
-  driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-$(plume_detect_package_manager)}"
+  if [[ -n "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" ]]; then
+    driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER}"
+  elif [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    driver="mock"
+  else
+    driver="$(plume_detect_package_manager)"
+  fi
   case "${driver}" in
     brew) plume_native_php_install_brew "${version}" ;;
     apt) plume_native_php_install_apt "${version}" ;;
@@ -1266,7 +1272,13 @@ plume_native_php_ensure_fpm_listen() {
   local version="$1"
   local driver canonical www_conf current
   version="$(plume_php_version_normalize "${version}")" || return 2
-  driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-$(plume_detect_package_manager)}"
+  if [[ -n "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" ]]; then
+    driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER}"
+  elif [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    driver="mock"
+  else
+    driver="$(plume_detect_package_manager)"
+  fi
   case "${driver}" in
     mock) return 0 ;;
     brew) ;;
@@ -1322,7 +1334,13 @@ plume_native_php_verify_fpm_after_brew_start() {
   local version="$1"
   local driver canonical attempt log_hint
   version="$(plume_php_version_normalize "${version}")" || return 2
-  driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-$(plume_detect_package_manager)}"
+  if [[ -n "${PLUME_PHP_NATIVE_INSTALL_DRIVER:-}" ]]; then
+    driver="${PLUME_PHP_NATIVE_INSTALL_DRIVER}"
+  elif [[ "${PLUME_NATIVE_HOST_INSTALL_DRIVER:-}" == "mock" ]]; then
+    driver="mock"
+  else
+    driver="$(plume_detect_package_manager)"
+  fi
   case "${driver}" in
     mock) return 0 ;;
     brew) ;;

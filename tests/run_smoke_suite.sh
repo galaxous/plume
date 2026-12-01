@@ -74,6 +74,7 @@ export PLUME_PHP_FPM_VERIFY_AFTER_START="${PLUME_PHP_FPM_VERIFY_AFTER_START:-fal
 # Keep Linux CI runners hermetic without requiring root for auto-provision during contract smokes.
 export PLUME_ALLOW_NON_ROOT_INSTALL="${PLUME_ALLOW_NON_ROOT_INSTALL:-true}"
 export PLUME_PHP_AUTOPROVISION_ALL_ON_UP="${PLUME_PHP_AUTOPROVISION_ALL_ON_UP:-false}"
+export PLUME_PHP_NATIVE_INSTALL_DRIVER="${PLUME_PHP_NATIVE_INSTALL_DRIVER:-mock}"
 
 print_summary() {
   local status="$1"
