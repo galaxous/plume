@@ -1025,7 +1025,7 @@ plume_service_contract_normalize() {
   esac
 
   alias_key="PLUME_PHP_ALIAS_$(printf '%s' "${service}" | tr '[:lower:]' '[:upper:]')"
-  if [[ -n "${!alias_key:-}" ]]; then
+  if [[ "${alias_key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -n "${!alias_key:-}" ]]; then
     echo "php"
     return 0
   fi
@@ -1093,7 +1093,7 @@ plume_service_contract_target_version() {
   # Alias key resolution (php84x -> 8.4, etc.)
   local alias_key
   alias_key="PLUME_PHP_ALIAS_$(printf '%s' "${target}" | tr '[:lower:]' '[:upper:]')"
-  if [[ -n "${!alias_key:-}" ]]; then
+  if [[ "${alias_key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -n "${!alias_key:-}" ]]; then
     plume_service_resolve_php_alias "${target}"
     return 0
   fi
