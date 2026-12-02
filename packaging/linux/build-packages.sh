@@ -69,11 +69,14 @@ command -v nfpm >/dev/null 2>&1 || {
 }
 
 mkdir -p "${OUT_DIR}"
-export PLUME_PKG_VERSION="${VERSION}"
-export PLUME_STAGE_DIR="${STAGE_DIR}"
+RENDERED_NFPM="${STAGE_DIR}/nfpm.yaml"
+sed \
+  -e "s|\${PLUME_PKG_VERSION}|${VERSION}|g" \
+  -e "s|\${PLUME_STAGE_DIR}|${STAGE_DIR}|g" \
+  "${ROOT_DIR}/packaging/linux/nfpm.yaml" > "${RENDERED_NFPM}"
 
-nfpm package --config "${ROOT_DIR}/packaging/linux/nfpm.yaml" --packager deb --target "${OUT_DIR}/"
-nfpm package --config "${ROOT_DIR}/packaging/linux/nfpm.yaml" --packager rpm --target "${OUT_DIR}/"
+nfpm package --config "${RENDERED_NFPM}" --packager deb --target "${OUT_DIR}/"
+nfpm package --config "${RENDERED_NFPM}" --packager rpm --target "${OUT_DIR}/"
 
 echo "build-packages:ok version=${VERSION} out=${OUT_DIR}"
 ls -la "${OUT_DIR}"
