@@ -19,7 +19,7 @@ class Plumectl < Formula
   version "0.4.2"
   # Replace with real digest after the first GitHub Release exists:
   #   curl -sL "https://github.com/galaxous/plume/archive/refs/tags/v0.3.0.tar.gz" | shasum -a 256
-  sha256 :no_check
+  sha256 "102438434e16f9927aea54e7df4b63355b7a452b73bce5bf73514bee42fcb034"
   license "MIT"
   head "https://github.com/galaxous/plume.git", branch: "main"
 
