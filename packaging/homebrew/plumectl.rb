@@ -15,8 +15,8 @@
 class Plumectl < Formula
   desc "Plume — Laravel local ops CLI (native / docker-lite / laradock-bridge)"
   homepage "https://github.com/galaxous/plume"
-  url "https://github.com/galaxous/plume/archive/refs/tags/v0.4.1.tar.gz"
-  version "0.4.1"
+  url "https://github.com/galaxous/plume/archive/refs/tags/v0.4.2.tar.gz"
+  version "0.4.2"
   # Replace with real digest after the first GitHub Release exists:
   #   curl -sL "https://github.com/galaxous/plume/archive/refs/tags/v0.3.0.tar.gz" | shasum -a 256
   sha256 :no_check
