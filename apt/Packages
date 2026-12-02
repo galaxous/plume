@@ -1,0 +1,18 @@
+Package: plumectl
+Version: 0.4.2
+Architecture: all
+Maintainer: Plume Contributors <https://github.com/galaxous/plume>
+Installed-Size: 834
+Depends: bash, curl, openssl
+Recommends: sqlite3, git
+Filename: ./plumectl_0.4.2_all.deb
+Size: 164704
+MD5sum: 8eaaa83ef21a64bcbf24636c1d8b1400
+SHA1: a9030c01dab33dc31aa0d028eedfe6fcfe67b0a0
+SHA256: dbe1f85fe48bad6959909b51a694af62060cce4501d90d21aeb97ce70239f1b6
+Section: devel
+Priority: optional
+Homepage: https://github.com/galaxous/plume
+Description: Plume — Laravel local and production ops CLI (native / docker-lite / laradock-bridge).
+ Installs plumectl, plume alias, shell completions (bash/zsh/fish), and plumectl(1) man page.
+
