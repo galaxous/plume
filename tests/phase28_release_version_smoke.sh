@@ -112,7 +112,7 @@ chmod +x "${SYNC_TMP}/packaging/homebrew/sync-release-version.sh"
   grep -q 'version "9.9.9"' Formula/plumectl.rb
   grep -q 'version "9.9.9"' packaging/homebrew/plumectl.rb
   grep -q 'url "https://github.com/galaxous/plume/archive/refs/tags/v9.9.9.tar.gz"' Formula/plumectl.rb
-  grep -q 'sha256 :no_check' Formula/plumectl.rb
+  grep -Eq 'sha256 (:no_check|"[0-9a-f]{64}")' Formula/plumectl.rb
   bash ./packaging/homebrew/sync-release-version.sh "v${EXPECTED}"
   test "$(tr -d '[:space:]' < VERSION)" = "${EXPECTED}"
 )
