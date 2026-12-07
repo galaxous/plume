@@ -91,6 +91,10 @@ source "${ROOT_DIR}/lib/commands/doctor.sh"
 source "${ROOT_DIR}/lib/commands/security.sh"
 # shellcheck source=commands/dns.sh
 source "${ROOT_DIR}/lib/commands/dns.sh"
+# shellcheck source=commands/api.sh
+source "${ROOT_DIR}/lib/commands/api.sh"
+# shellcheck source=commands/trust.sh
+source "${ROOT_DIR}/lib/commands/trust.sh"
 # shellcheck source=commands/schedule_queue.sh
 source "${ROOT_DIR}/lib/commands/schedule_queue.sh"
 # shellcheck source=commands/workspace.sh
@@ -115,7 +119,7 @@ main() {
 
   local bootstrap_cmd="${PLUME_PARSED_ARGS[0]:-help}"
   case "${bootstrap_cmd}" in
-    help|-h|--help|version|--version|-v|completion|init|composer|npm|node) ;;
+    help|-h|--help|version|--version|-v|completion|init|composer|npm|node|trust|untrust) ;;
     *)
       plume_services_manifest_maybe_on_first_run_provision || return $?
       ;;
@@ -165,6 +169,9 @@ main() {
     doctor) cmd_doctor "$@" ;;
     security) cmd_security "$@" ;;
     dns) cmd_dns "$@" ;;
+    api) cmd_api "$@" ;;
+    trust) cmd_trust "$@" ;;
+    untrust) cmd_untrust "$@" ;;
     schedule) cmd_schedule "$@" ;;
     queue) cmd_queue "$@" ;;
     composer) cmd_composer "$@" ;;

@@ -84,6 +84,34 @@ if [[ -f "${CASK_FILE}" ]]; then
   echo "Synced cask version → ${CASK_FILE}"
 fi
 
+if [[ -f "${ROOT_DIR}/desktop/Cargo.toml" ]]; then
+  tmp_cargo="$(mktemp)"
+  awk -v ver="${VERSION}" '
+    /^version[[:space:]]*=[[:space:]]*"/ {
+      printf "version = \"%s\"\n", ver
+      next
+    }
+    { print }
+  ' "${ROOT_DIR}/desktop/Cargo.toml" > "${tmp_cargo}"
+  mv -f "${tmp_cargo}" "${ROOT_DIR}/desktop/Cargo.toml"
+  echo "Synced Cargo workspace version → desktop/Cargo.toml"
+fi
+
+for jf in "${ROOT_DIR}/desktop/crates/plume-app/tauri.conf.json" "${ROOT_DIR}/desktop/ui/package.json"; do
+  if [[ -f "${jf}" ]]; then
+    tmp_json="$(mktemp)"
+    awk -v ver="${VERSION}" '
+      !done && /"version":[[:space:]]*"/ {
+        sub(/"version":[[:space:]]*"[^"]*"/, "\"version\": \"" ver "\"")
+        done = 1
+      }
+      { print }
+    ' "${jf}" > "${tmp_json}"
+    mv -f "${tmp_json}" "${jf}"
+    echo "Synced JSON version → ${jf}"
+  fi
+done
+
 # Idempotent sanity
 current="$(tr -d '[:space:]' < "${ROOT_DIR}/VERSION")"
 [[ "${current}" == "${VERSION}" ]] || {

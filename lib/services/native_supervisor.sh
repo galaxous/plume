@@ -607,26 +607,71 @@ plume_native_supervisor_stop() {
   plume_native_supervisor_stop_system
 }
 
+_PLUME_SUPERVISOR_STATUS_CACHE=""
+_PLUME_SUPERVISOR_STATUS_CACHE_RC=""
+
+plume_native_supervisor_status_cache_reset() {
+  _PLUME_SUPERVISOR_STATUS_CACHE=""
+  _PLUME_SUPERVISOR_STATUS_CACHE_RC=""
+}
+
 plume_native_supervisor_health() {
   local state
   if plume_native_driver_is_mock; then
     return 0
   fi
+  if [[ -n "${_PLUME_SUPERVISOR_STATUS_CACHE_RC}" ]]; then
+    return "${_PLUME_SUPERVISOR_STATUS_CACHE_RC}"
+  fi
   if plume_native_supervisor_legacy_running; then
+    _PLUME_SUPERVISOR_STATUS_CACHE_RC=1
     return 1
+  fi
+  # Fast-path: if supervisord is already running, query supervisorctl once and cache
+  # its full status output (avoids redundant brew services list + 3x Python supervisorctl forks).
+  if pgrep -f 'supervisord' >/dev/null 2>&1; then
+    local out rc=0
+    set +e
+    out="$(plume_native_supervisorctl status 2>/dev/null)"
+    rc=$?
+    set -e
+    if [[ "${rc}" -eq 0 ]]; then
+      _PLUME_SUPERVISOR_STATUS_CACHE="${out}"
+      _PLUME_SUPERVISOR_STATUS_CACHE_RC=0
+      return 0
+    fi
   fi
   state="$(plume_native_supervisor_system_unit_state)"
   case "${state}" in
     started|active) ;;
     *)
+      _PLUME_SUPERVISOR_STATUS_CACHE_RC=1
       return 1
       ;;
   esac
-  plume_native_supervisorctl status >/dev/null 2>&1
+  local out rc=0
+  set +e
+  out="$(plume_native_supervisorctl status 2>/dev/null)"
+  rc=$?
+  set -e
+  _PLUME_SUPERVISOR_STATUS_CACHE="${out}"
+  _PLUME_SUPERVISOR_STATUS_CACHE_RC="${rc}"
+  return "${rc}"
 }
 
 plume_native_supervisor_program_status() {
   local name="$1"
+  if [[ -n "${_PLUME_SUPERVISOR_STATUS_CACHE}" ]]; then
+    local line
+    while IFS= read -r line; do
+      case "${line}" in
+        "${name} "*|"${name}"$'\t'*)
+          printf '%s\n' "${line}"
+          return 0
+          ;;
+      esac
+    done <<< "${_PLUME_SUPERVISOR_STATUS_CACHE}"
+  fi
   plume_native_supervisorctl status "${name}" 2>/dev/null || true
 }
 

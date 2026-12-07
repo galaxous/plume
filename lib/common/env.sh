@@ -83,25 +83,56 @@ plume_load_env() {
   fi
 
   if [[ -f "${env_file}" ]]; then
+    # Pre-index keys defined in env_file once in pure bash (avoids ~300 grep forks per invocation).
+    local _plume_env_defined_keys="|"
+    local _env_line _env_k
+    while IFS= read -r _env_line || [[ -n "${_env_line}" ]]; do
+      [[ "${_env_line}" == *=* ]] || continue
+      _env_k="${_env_line%%=*}"
+      _env_k="${_env_k#"${_env_k%%[![:space:]]*}"}"
+      [[ "${_env_k}" == \#* || -z "${_env_k}" ]] && continue
+      if [[ "${_env_k}" == export[[:space:]]* ]]; then
+        _env_k="${_env_k#export}"
+        _env_k="${_env_k#"${_env_k%%[![:space:]]*}"}"
+      fi
+      _env_k="${_env_k%"${_env_k##*[![:space:]]}"}"
+      [[ -n "${_env_k}" ]] && _plume_env_defined_keys+="${_env_k}|"
+    done < "${env_file}"
+
     plume_env_file_defines_key() {
       local key="$1"
-      grep -q "^${key}=" "${env_file}" 2>/dev/null \
-        || grep -q "^export[[:space:]]\\+${key}=" "${env_file}" 2>/dev/null
+      [[ "${_plume_env_defined_keys}" == *"|${key}|"* ]]
     }
+
+    # Pre-index Laradock short<->PLUME alias mappings once (0 subshells in env loop).
+    local _alias_short_set="|"
+    local _alias_s2p=$'\n'
+    local _alias_p2s=$'\n'
+    local _a_short _a_plume
+    if declare -F plume_env_laradock_alias_rows >/dev/null 2>&1; then
+      while IFS='|' read -r _a_short _a_plume; do
+        [[ -n "${_a_short}" && -n "${_a_plume}" ]] || continue
+        _alias_short_set+="${_a_short}|"
+        _alias_s2p+="${_a_short}=${_a_plume}"$'\n'
+        _alias_p2s+="${_a_plume}=${_a_short}"$'\n'
+      done < <(plume_env_laradock_alias_rows)
+    fi
 
     plume_env_file_defines_key_or_laradock_alias() {
       local key="$1"
       local counterpart=""
 
-      if plume_env_file_defines_key "${key}"; then
+      if [[ "${_plume_env_defined_keys}" == *"|${key}|"* ]]; then
         return 0
       fi
-      if plume_env_is_laradock_short_name "${key}" 2>/dev/null; then
-        counterpart="$(plume_env_laradock_short_name "${key}" || true)"
-      elif [[ "${key}" == PLUME_* ]]; then
-        counterpart="$(plume_env_laradock_plume_to_short "${key}" || true)"
+      if [[ "${_alias_short_set}" == *"|${key}|"* ]]; then
+        local _r="${_alias_s2p#*$'\n'"${key}="}"
+        counterpart="${_r%%$'\n'*}"
+      elif [[ "${key}" == PLUME_* && "${_alias_p2s}" == *$'\n'"${key}="* ]]; then
+        local _r="${_alias_p2s#*$'\n'"${key}="}"
+        counterpart="${_r%%$'\n'*}"
       fi
-      [[ -n "${counterpart}" ]] && plume_env_file_defines_key "${counterpart}"
+      [[ -n "${counterpart}" && "${_plume_env_defined_keys}" == *"|${counterpart}|"* ]]
     }
 
     while IFS='=' read -r preserved_key _; do
@@ -116,7 +147,7 @@ plume_load_env() {
           fi
           ;;
         *)
-          if plume_env_is_laradock_short_name "${preserved_key}" 2>/dev/null; then
+          if [[ "${_alias_short_set}" == *"|${preserved_key}|"* ]]; then
             if plume_env_file_defines_key_or_laradock_alias "${preserved_key}"; then
               continue
             fi

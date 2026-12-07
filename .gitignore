@@ -5,3 +5,9 @@ node_modules/
 docs/node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+desktop/target/
+desktop/ui/node_modules/
+desktop/ui/dist/
+
+desktop/ui/tsconfig.tsbuildinfo
+desktop/crates/plume-app/gen/

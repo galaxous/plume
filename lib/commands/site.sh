@@ -853,7 +853,7 @@ cmd_site_modes() {
       printf '{"id":"%s","mode":"%s","server":"%s","php_version":"%s","status":"%s","path":"%s"}' \
         "${site_id}" "${mode}" "${server}" "${php_version}" "${status}" "${path}"
     done < <(plume_sites_index_ids)
-    printf '],"warnings":[],"errors":[]}\n'
+    printf ']},"warnings":[],"errors":[]}\n'
     return 0
   fi
 
@@ -983,7 +983,7 @@ cmd_site_list() {
     local first="true"
     while IFS= read -r site_id; do
       [[ -z "${site_id}" ]] && continue
-      local file path server php_version port https_port cert_id status first_domain
+      local file path server php_version port https_port cert_id status first_domain horizon_enabled path_exists
       file="$(plume_sites_file "${site_id}")"
       path="$(plume_sites_record_value "${file}" path)"
       server="$(plume_sites_record_value "${file}" server)"
@@ -993,16 +993,24 @@ cmd_site_list() {
       cert_id="$(plume_sites_record_cert_id "${file}")"
       status="$(plume_sites_record_value "${file}" status)"
       first_domain="$(plume_sites_record_domains "${file}" | head -n 1)"
+      horizon_enabled="false"
+      if declare -F plume_sites_record_horizon_enabled >/dev/null 2>&1 \
+        && [[ "$(plume_sites_record_horizon_enabled "${file}")" == "true" ]]; then
+        horizon_enabled="true"
+      fi
+      path_exists="false"
+      if [[ -n "${path}" && -d "${path}" ]]; then
+        path_exists="true"
+      fi
       if [[ "${first}" == "true" ]]; then
         first="false"
       else
         printf ','
       fi
-      printf '{"id":"%s","path":"%s","server":"%s","php_version":"%s","port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
-        "${site_id}" "${path}" "${server}" "${php_version}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
+      printf '{"id":"%s","path":"%s","path_exists":%s,"server":"%s","php_version":"%s","horizon":%s,"port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
+        "${site_id}" "${path}" "${path_exists}" "${server}" "${php_version}" "${horizon_enabled}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
     done < <(plume_sites_index_ids)
-    printf '],"warnings":[],"errors":[]}'
-    printf '\n'
+    printf ']},"warnings":[],"errors":[]}\n'
     return 0
   fi
 
@@ -1189,8 +1197,8 @@ cmd_site_remove() {
     return 0
   fi
 
-  plume_sites_unpublish_nginx "${site_id}" "${resolved_mode}"
-  plume_sites_remove_host_entries "${site_id}"
+  plume_sites_unpublish_nginx "${site_id}" "${resolved_mode}" || plume_warn "could not unpublish web snippet for ${site_id}"
+  plume_sites_remove_host_entries "${site_id}" || plume_warn "could not update /etc/hosts for ${site_id} (non-root)"
   rm -f "$(plume_sites_file "${site_id}")"
   plume_sites_index_remove "${site_id}"
 

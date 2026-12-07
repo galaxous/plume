@@ -44,6 +44,8 @@ After every PR/commit, update the relevant row and phase file.
 | 30 | macOS & Linux Parity + Local DX (DNS, Trusted CA, Mailpit/Caddy) | done | @team | 2026-12-02 | 2026-12-02 | 2026-12-02 | [phase-30](./phases/phase-30.md) |
 | 31 | Ecosystem Services (Meilisearch, MinIO, Reverb Native Drivers) | done | @team | 2026-12-02 | 2026-12-02 | 2026-12-02 | [phase-31](./phases/phase-31.md) |
 | 32 | v1.0 Packaging & Release Automation (.deb/.rpm, Man Page, SHA-256) | done | @team | 2026-12-02 | 2026-12-02 | 2026-12-02 | [phase-32](./phases/phase-32.md) |
+| 33 | Native Desktop Control Center, Web UI & Local HTTP REST API | done | @team | 2026-12-03 | 2026-12-07 | 2026-12-07 | [phase-33](./phases/phase-33.md) |
+| 34 | Hybrid Privilege Trust (`plumectl trust`) & CLI 10x-23x Performance Optimization | done | @team | 2026-12-04 | 2026-12-07 | 2026-12-07 | [phase-34](./phases/phase-34.md) |
 
 ## Update Rules
 

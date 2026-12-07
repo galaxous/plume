@@ -113,6 +113,12 @@ COMMANDS:
                              List/show/renew local certificate artifacts
   dns status|install|uninstall [--tld=test] [--dry-run]
                              Manage wildcard *.test local DNS (dnsmasq + OS resolver)
+  api status|token create|list|revoke ...
+                             Manage local HTTP API (127.0.0.1:4177) and scoped Bearer tokens
+  trust [status] [--dry-run] [--gui]
+                             Install scoped /etc/sudoers.d/plume for passwordless nginx/DNS reloads
+  untrust [--dry-run] [--gui]
+                             Remove scoped /etc/sudoers.d/plume rule
   status [service|@group] [--mode=...] [--running] [--watch[=2]]
                              Service status view (wrapper for services status)
   health [service|@group] [--mode=...] [--running] [--watch[=2]]

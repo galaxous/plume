@@ -1,0 +1,15 @@
+[package]
+name = "plume-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Plume Native macOS & Linux Desktop Control Center (Tauri v2 + System Tray + Embedded Axum API)"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+plume-api = { path = "../plume-api" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+axum = "0.7"

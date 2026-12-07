@@ -666,6 +666,9 @@ cmd_services_status() {
   normalized_target="$(plume_services_target_normalized "${target}" "${mode}")"
   target_version_override="$(plume_services_target_version_override "${target}" "${mode}")"
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
   if [[ "${mode}" == "laradock-bridge" ]]; then
     plume_services_laradock_runtime_prepare "$@" || return 2
   fi
@@ -950,6 +953,9 @@ services_each_target() {
   local group_name=""
 
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
 
   if [[ "${target}" == "all" ]]; then
     local emitted="false"
@@ -1188,6 +1194,9 @@ cmd_services_health() {
   target_version_override="$(plume_services_target_version_override "${target}" "${mode}")"
   local group_name=""
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
 
   if [[ "${PLUME_OUTPUT:-text}" == "json" ]]; then
     local first="true"
@@ -1340,6 +1349,9 @@ cmd_services_logs() {
 
   local group_name=""
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
   local -a services=()
   local service
   if [[ "${target}" == "all" ]]; then
@@ -1528,6 +1540,9 @@ cmd_services_config() {
         return 2
       fi
       group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
       if [[ -n "${group_name}" ]]; then
         members="$(plume_services_group_members "${group_name}" "laradock-bridge" | paste -sd ',' -)"
         plume_info "desired services added for @${group_name}: ${members}"
@@ -1546,6 +1561,9 @@ cmd_services_config() {
         return 2
       fi
       group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
       if [[ -n "${group_name}" ]]; then
         plume_info "desired services removed for @${group_name}"
       else
@@ -1764,6 +1782,9 @@ plume_services_laradock_desired_add_target() {
   [[ -n "${path}" ]] || return 2
   local group_name mapped emitted="false" service
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
   if [[ -n "${group_name}" ]]; then
     while IFS= read -r service; do
       [[ -z "${service}" ]] && continue
@@ -1787,6 +1808,9 @@ plume_services_laradock_desired_remove_target() {
   [[ -n "${path}" ]] || return 2
   local group_name mapped emitted="false" service
   group_name="$(plume_services_group_name_from_target "${target}" || true)"
+  if [[ "${mode}" == "native" ]] && declare -F plume_service_ports_cache_warm >/dev/null 2>&1; then
+    plume_service_ports_cache_warm
+  fi
   if [[ -n "${group_name}" ]]; then
     while IFS= read -r service; do
       [[ -z "${service}" ]] && continue

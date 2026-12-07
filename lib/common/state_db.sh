@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS desired_services (
   updated_at TEXT,
   PRIMARY KEY (mode, path, service)
 );
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  scopes TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT,
+  revoked_at TEXT
+);
 SQL
   PLUME_STATE_DB_READY="true"
 }

@@ -135,9 +135,42 @@ plume_service_default_https_port() {
   esac
 }
 
+plume_service_ports_cache_reset() {
+  PLUME_LISTEN_PORTS_CACHE=""
+  PLUME_LISTEN_PORTS_CACHE_LOADED="false"
+}
+
+plume_service_ports_cache_warm() {
+  if [[ "${PLUME_LISTEN_PORTS_CACHE_LOADED:-false}" == "true" ]]; then
+    return 0
+  fi
+  PLUME_LISTEN_PORTS_CACHE="|"
+  if command -v lsof >/dev/null 2>&1; then
+    local ports
+    ports="$(lsof -nP -iTCP -sTCP:LISTEN -F n 2>/dev/null | awk -F: '/^n/{p=$NF; if (p ~ /^[0-9]+$/) print p}' | sort -u || true)"
+    local p
+    while IFS= read -r p; do
+      [[ -n "${p}" ]] && PLUME_LISTEN_PORTS_CACHE+="${p}|"
+    done <<< "${ports}"
+    PLUME_LISTEN_PORTS_CACHE_LOADED="true"
+  elif command -v ss >/dev/null 2>&1; then
+    local ports
+    ports="$(ss -ltnH 2>/dev/null | awk '{n=split($4,a,":"); p=a[n]; if (p ~ /^[0-9]+$/) print p}' | sort -u || true)"
+    local p
+    while IFS= read -r p; do
+      [[ -n "${p}" ]] && PLUME_LISTEN_PORTS_CACHE+="${p}|"
+    done <<< "${ports}"
+    PLUME_LISTEN_PORTS_CACHE_LOADED="true"
+  fi
+}
+
 plume_service_port_in_use() {
   local port="$1"
   [[ -n "${port}" ]] || return 1
+  if [[ "${PLUME_LISTEN_PORTS_CACHE_LOADED:-false}" == "true" ]]; then
+    [[ "${PLUME_LISTEN_PORTS_CACHE}" == *"|${port}|"* ]]
+    return $?
+  fi
   if command -v lsof >/dev/null 2>&1; then
     lsof -nP -iTCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1
     return $?

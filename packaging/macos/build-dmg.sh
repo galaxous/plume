@@ -62,6 +62,15 @@ for item in bin lib templates VERSION LICENSE README.md .env.example; do
 done
 chmod +x "${APP_BUNDLE}/Contents/Resources/plume/bin/plumectl"
 
+HAS_DESKTOP_BIN="false"
+DESKTOP_RELEASE_BIN="${PLUME_DESKTOP_BIN:-${ROOT_DIR}/desktop/target/release/plume-app}"
+if [[ -f "${DESKTOP_RELEASE_BIN}" ]]; then
+  cp "${DESKTOP_RELEASE_BIN}" "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app"
+  chmod +x "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app"
+  HAS_DESKTOP_BIN="true"
+  echo "    Embedded native Tauri Desktop binary: ${DESKTOP_RELEASE_BIN}"
+fi
+
 # Generate shell completions + copy man page
 bash "${ROOT_DIR}/bin/plumectl" completion bash > "${APP_BUNDLE}/Contents/Resources/completions/plumectl.bash"
 bash "${ROOT_DIR}/bin/plumectl" completion zsh > "${APP_BUNDLE}/Contents/Resources/completions/_plumectl"
@@ -83,6 +92,13 @@ if [[ ! -w "${TARGET_DIR}" ]]; then
 fi
 ln -sfn "${CLI}" "${TARGET_DIR}/plumectl"
 ln -sfn "${CLI}" "${TARGET_DIR}/plume"
+if [[ ! -f "/etc/sudoers.d/plume" ]]; then
+  "${CLI}" trust --gui >/dev/null 2>&1 || true
+fi
+if [[ -x "${MACOS_DIR}/../Resources/plume/bin/plume-app" ]]; then
+  export PLUME_CLI_BIN="${CLI}"
+  exec "${MACOS_DIR}/../Resources/plume/bin/plume-app"
+fi
 if command -v osascript >/dev/null 2>&1; then
   osascript -e "display notification \"plumectl linked to ${TARGET_DIR}/plumectl\" with title \"Plume\"" >/dev/null 2>&1 || true
 fi
@@ -115,7 +131,7 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
-    <true/>
+    <$(if [[ "${HAS_DESKTOP_BIN}" == "true" ]]; then echo "false"; else echo "true"; fi)/>
 </dict>
 </plist>
 EOF
@@ -135,8 +151,14 @@ if [[ "$(uname -s)" == "Darwin" ]] && command -v codesign >/dev/null 2>&1; then
   xattr -cr "${APP_BUNDLE}" 2>/dev/null || true
 
   if [[ "${SIGN_IDENTITY}" == "-" ]]; then
+    if [[ -f "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app" ]]; then
+      codesign --force --sign - "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app"
+    fi
     codesign --force --deep --identifier "${BUNDLE_ID}" --sign - "${APP_BUNDLE}"
   else
+    if [[ -f "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app" ]]; then
+      codesign --force --options runtime --sign "${SIGN_IDENTITY}" "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app"
+    fi
     codesign --force --deep --options runtime --identifier "${BUNDLE_ID}" --sign "${SIGN_IDENTITY}" "${APP_BUNDLE}"
   fi
   codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"

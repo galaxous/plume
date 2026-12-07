@@ -2390,3 +2390,27 @@ This file records technical decisions taken across phases.
   - During operational debug, "is strict active, which include target is used?" should be answered by one command.
 - Impact:
   - Site-level diagnosability and mode-aware debug speed increase.
+
+## 2026-12-07 - D-164 - Native Desktop Control Center (Tauri v2) & Scoped Local HTTP REST API (`127.0.0.1:4177`)
+
+- Status: accepted
+- Decision:
+  - Added a loopback-only Rust/Axum REST API (`127.0.0.1:4177`) secured by SHA-256 hashed Bearer tokens stored in SQLite (`api_tokens`) with granular scopes (`read`, `services:write`, `sites:write`, `admin`), managed via `plumectl api`.
+  - Embedded the same Axum router inside a native Tauri v2 desktop application (`plume-app`) with System Tray integration and an ephemeral per-session internal token injected into its own WebView (`window.__PLUME_DESKTOP__`), eliminating manual token entry inside the desktop app while keeping external localhost clients strictly token-gated.
+  - Focused the GUI on native stack orchestration and full dynamic project/config management (project `.env`, `plume.yml`, active Nginx vhost editing, stale site pruning, service credentials/URLs, live log tailing, Workers & Cron, visual + tabular global `.env` / `services.yml`, and backup/restore).
+- Rationale:
+  - Provides both a lightweight cross-platform native desktop UX (macOS + Linux) and a stable machine-local automation API without duplicating business logic from `plumectl`.
+- Impact:
+  - `desktop/` workspace, `lib/commands/api.sh`, `docs/commands/api.md`, `docs/contracts/local-api-contract.md`, and `docs/operations/desktop-and-local-api.md` establish the GUI + Local API contract.
+
+## 2026-12-07 - D-165 - Hybrid Scoped `sudoers.d` Privilege Trust (`plumectl trust`) & Pure-Bash Hot-Path Caching
+
+- Status: accepted
+- Decision:
+  - Introduced `plumectl trust` / `plumectl untrust` (`--dry-run`, `--gui`, `--json`) to install a `visudo -cf`-validated `/etc/sudoers.d/plume` rule with fixed absolute binary paths for privileged web/DNS reloads (`nginx`, `brew services nginx/dnsmasq`, `caddy`, `systemctl`), invoked via native OS prompts (`osascript` Touch ID on macOS, `pkexec` on Linux) or terminal `sudo`.
+  - Replaced `sudo -n true` and `env` wrappers in `lib/common/sites.sh` and `lib/services/native_host_service_drivers.sh` with direct `sudo -n "$@"` checks so scoped `Cmnd_Alias` rules execute non-interactively.
+  - Replaced repeated per-line `sed`/`grep` subprocess forks in `services_manifest.sh` and `env.sh` with single-pass pure-bash caches, and added single-pass `lsof` port and `supervisorctl status` caches for `services status`.
+- Rationale:
+  - Port 80/443/53 daemons require root signals, which previously broke non-interactive GUI/API operations; meanwhile ~3,100 subprocess forks per CLI invocation caused 11–14s startup latency.
+- Impact:
+  - Non-interactive passwordless web/DNS reloads work across CLI, Desktop, and Local API after one-time trust setup; CLI latency dropped by 10.5x–23.1x (`mode current` ~511ms, `services status` ~1.32s).

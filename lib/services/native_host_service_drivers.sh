@@ -809,9 +809,11 @@ plume_native_driver_start_service() {
             && plume_sites_nginx_reload_or_restart; then
             :
           elif declare -F plume_sites_nginx_run_elevated >/dev/null 2>&1; then
+            local brew_bin_el=""
+            brew_bin_el="$(command -v brew 2>/dev/null || printf '%s' 'brew')"
             plume_sites_nginx_run_elevated \
               "Port ${want_port} requires administrator privileges so nginx can bind." \
-              env HOMEBREW_NO_AUTO_UPDATE=1 brew services restart "${svc}" || return 2
+              "${brew_bin_el}" services restart "${svc}" || return 2
           else
             brew services start "${svc}" 2>/dev/null || brew services restart "${svc}" || return 2
           fi
@@ -821,9 +823,11 @@ plume_native_driver_start_service() {
             && plume_sites_nginx_reload_or_restart; then
             :
           else
+            local brew_bin_el2=""
+            brew_bin_el2="$(command -v brew 2>/dev/null || printf '%s' 'brew')"
             plume_sites_nginx_run_elevated \
               "nginx start/restart needs admin because nginx is running as root." \
-              env HOMEBREW_NO_AUTO_UPDATE=1 brew services restart "${svc}" || return 2
+              "${brew_bin_el2}" services restart "${svc}" || return 2
           fi
         else
           brew services start "${svc}" 2>/dev/null || brew services restart "${svc}"

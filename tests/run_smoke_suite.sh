@@ -150,6 +150,8 @@ run_ci_release_suite() {
   run_step "phase30-dx-linux-parity" "phase30_dx_linux_parity_smoke.sh"
   run_step "phase31-ecosystem-services" "phase31_ecosystem_services_smoke.sh"
   run_step "phase32-v1-packaging" "phase32_v1_packaging_smoke.sh"
+  run_step "phase33-local-api" "phase33_local_api_smoke.sh"
+  run_step "phase34-trust-privilege" "phase34_trust_privilege_smoke.sh"
 }
 
 run_phase11_full_suite() {

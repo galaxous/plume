@@ -1,0 +1,25 @@
+[package]
+name = "plume-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Plume local HTTP REST API daemon (127.0.0.1) with scoped Bearer token auth"
+
+[[bin]]
+name = "plume-apid"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.31", features = ["bundled"] }
+sha2 = "0.10"
+hex = "0.4"
+tower-http = { version = "0.5", features = ["cors"] }
+
+[dev-dependencies]
+tower = { version = "0.4", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"

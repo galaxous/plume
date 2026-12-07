@@ -1439,9 +1439,10 @@ plume_sites_nginx_run_elevated() {
   if ! command -v sudo >/dev/null 2>&1; then
     return 1
   fi
-  if sudo -n true 2>/dev/null; then
-    sudo -n "$@" >/dev/null
-    return $?
+  # Try passwordless execution of the exact allowlisted command first (works with
+  # scoped /etc/sudoers.d/plume installed via `plumectl trust`, even when `sudo -n true` fails).
+  if sudo -n "$@" >/dev/null 2>&1; then
+    return 0
   fi
   if declare -F plume_interactive_is_noninteractive >/dev/null 2>&1 \
     && plume_interactive_is_noninteractive; then
@@ -1545,14 +1546,16 @@ plume_sites_nginx_reload_or_restart() {
         "${nginx_bin}" -s reload; then
       return 0
     fi
-    if command -v brew >/dev/null 2>&1 \
+    local brew_bin=""
+    brew_bin="$(command -v brew 2>/dev/null || true)"
+    if [[ -n "${brew_bin}" ]] \
       && plume_sites_nginx_run_elevated \
         "nginx restart needs admin (root brew service / port 80)." \
-        env HOMEBREW_NO_AUTO_UPDATE=1 brew services restart nginx; then
+        "${brew_bin}" services restart nginx; then
       return 0
     fi
     plume_err "nginx reload needs administrator privileges (root-owned nginx / port 80)."
-    plume_err "Approve sudo when prompted, or once: sudo brew services restart nginx"
+    plume_err "Run once: plumectl trust   (enables passwordless nginx/DNS reloads)"
     return 1
   fi
 
@@ -1612,10 +1615,12 @@ plume_sites_native_ensure_web_runtime() {
         if pgrep -f 'nginx: master process' >/dev/null 2>&1; then
           :
         elif plume_sites_nginx_needs_elevated; then
+          local brew_bin_start=""
+          brew_bin_start="$(command -v brew 2>/dev/null || true)"
           plume_info "starting nginx (elevated brew services)"
           plume_sites_nginx_run_elevated \
             "Starting nginx needs admin (root brew service / port 80)." \
-            env HOMEBREW_NO_AUTO_UPDATE=1 brew services start nginx || true
+            "${brew_bin_start:-brew}" services start nginx || true
         else
           plume_info "starting nginx (brew services)"
           HOMEBREW_NO_AUTO_UPDATE=1 brew services start nginx >/dev/null 2>&1 || true

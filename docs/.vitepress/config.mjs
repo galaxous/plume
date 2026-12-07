@@ -80,6 +80,8 @@ export default defineConfig({
             { text: 'backup', link: '/commands/backup' },
             { text: 'security', link: '/commands/security' },
             { text: 'dns', link: '/commands/dns' },
+            { text: 'api', link: '/commands/api' },
+            { text: 'trust / untrust', link: '/commands/trust' },
             { text: 'sync', link: '/commands/sync' },
             { text: 'status / health / logs', link: '/commands/status-health-logs' },
           ],
@@ -116,6 +118,7 @@ export default defineConfig({
           items: [
             { text: 'Index', link: '/operations/README' },
             { text: 'Install (full)', link: '/operations/install' },
+            { text: 'Desktop App & Local API', link: '/operations/desktop-and-local-api' },
             { text: 'Release', link: '/operations/release' },
             { text: 'Release readiness', link: '/operations/release-readiness' },
             { text: 'Versioning & tags', link: '/operations/release-versioning-and-tags' },
@@ -149,6 +152,7 @@ export default defineConfig({
           text: 'Contracts',
           items: [
             { text: 'CLI output contract', link: '/contracts/cli-output-contract' },
+            { text: 'Local HTTP API contract', link: '/contracts/local-api-contract' },
           ],
         },
       ],

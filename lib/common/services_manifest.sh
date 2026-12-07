@@ -32,7 +32,9 @@ plume_services_manifest_bootstrap_if_missing() {
 plume_services_manifest_trim() {
   local s="$1"
   s="${s%%#*}"
-  printf '%s' "${s}" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g'
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "${s}"
 }
 
 plume_services_manifest_unquote() {
@@ -56,19 +58,24 @@ plume_services_manifest_interpolate() {
   printf '%s' "${result}"
 }
 
-# Read scalar `key:` under services.<section> (two-space indent under section).
-plume_services_manifest_yaml_scalar() {
+_PLUME_MANIFEST_CACHE_FILE=""
+_PLUME_MANIFEST_CACHE_SCALARS=""
+
+# Parse services.<section>.<key> (both block scalar and inline flow map) in a single pass.
+plume_services_manifest_ensure_cache() {
   local file="$1"
-  local section="$2"
-  local key="$3"
-
-  if [[ ! -f "${file}" ]]; then
-    return 1
+  [[ -f "${file}" ]] || return 1
+  if [[ "${_PLUME_MANIFEST_CACHE_FILE}" == "${file}" && -n "${_PLUME_MANIFEST_CACHE_SCALARS}" ]]; then
+    return 0
   fi
+  _PLUME_MANIFEST_CACHE_FILE="${file}"
+  _PLUME_MANIFEST_CACHE_SCALARS=$'\n'
 
-  local line trimmed in_services="false" current_section="" section_indent=0
-  while IFS= read -r line; do
-    trimmed="$(plume_services_manifest_trim "${line}")"
+  local line trimmed in_services="false" current_section="" sect rest k v pair
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    trimmed="${line%%#*}"
+    trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
+    trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
     [[ -z "${trimmed}" ]] && continue
 
     if [[ "${trimmed}" == "services:" ]]; then
@@ -76,10 +83,7 @@ plume_services_manifest_yaml_scalar() {
       current_section=""
       continue
     fi
-
-    if [[ "${in_services}" != "true" ]]; then
-      continue
-    fi
+    [[ "${in_services}" == "true" ]] || continue
 
     if [[ "${line}" =~ ^[^[:space:]] ]]; then
       in_services="false"
@@ -87,28 +91,64 @@ plume_services_manifest_yaml_scalar() {
       continue
     fi
 
+    # Inline flow map: `  composer: { enabled: true, version: "latest" }`
+    if [[ "${line}" =~ ^[[:space:]][[:space:]]([^[:space:]#:]+):[[:space:]]*\{(.*)\}[[:space:]]*$ ]]; then
+      sect="${BASH_REMATCH[1]}"
+      sect="${sect#\"}"; sect="${sect%\"}"
+      sect="${sect#\'}"; sect="${sect%\'}"
+      rest="${BASH_REMATCH[2]}"
+      current_section=""
+      local IFS=','
+      for pair in ${rest}; do
+        [[ "${pair}" == *:* ]] || continue
+        k="${pair%%:*}"
+        v="${pair#*:}"
+        k="${k#"${k%%[![:space:]]*}"}"; k="${k%"${k##*[![:space:]]}"}"
+        v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+        v="${v#\"}"; v="${v%\"}"
+        v="${v#\'}"; v="${v%\'}"
+        [[ -n "${k}" && -n "${v}" ]] && _PLUME_MANIFEST_CACHE_SCALARS+="${sect}|${k}=${v}"$'\n'
+      done
+      continue
+    fi
+
     if [[ "${line}" =~ ^[[:space:]][[:space:]][^[:space:]#]+:[[:space:]]*$ ]]; then
-      local sect="${trimmed%:}"
-      sect="$(plume_services_manifest_unquote "${sect}")"
+      sect="${trimmed%:}"
+      sect="${sect#\"}"; sect="${sect%\"}"
+      sect="${sect#\'}"; sect="${sect%\'}"
       current_section="${sect}"
-      section_indent=2
       continue
     fi
 
     [[ -n "${current_section}" ]] || continue
-    [[ "${current_section}" == "${section}" ]] || continue
-
-    if [[ "${trimmed}" == "${key}:"* ]]; then
-      local val="${trimmed#${key}:}"
-      val="$(plume_services_manifest_trim "${val}")"
-      val="$(plume_services_manifest_unquote "${val}")"
-      val="$(plume_services_manifest_interpolate "${val}")"
-      [[ -n "${val}" ]] || return 1
-      printf '%s' "${val}"
-      return 0
+    if [[ "${trimmed}" == *:* && "${trimmed}" != -* ]]; then
+      k="${trimmed%%:*}"
+      v="${trimmed#*:}"
+      k="${k%"${k##*[![:space:]]}"}"
+      v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+      v="${v#\"}"; v="${v%\"}"
+      v="${v#\'}"; v="${v%\'}"
+      [[ -n "${k}" && -n "${v}" ]] && _PLUME_MANIFEST_CACHE_SCALARS+="${current_section}|${k}=${v}"$'\n'
     fi
   done < "${file}"
+}
 
+# Read scalar `key:` under services.<section> (two-space indent under section).
+plume_services_manifest_yaml_scalar() {
+  local file="$1"
+  local section="$2"
+  local key="$3"
+
+  plume_services_manifest_ensure_cache "${file}" || return 1
+  local needle=$'\n'"${section}|${key}="
+  if [[ "${_PLUME_MANIFEST_CACHE_SCALARS}" == *"${needle}"* ]]; then
+    local rest="${_PLUME_MANIFEST_CACHE_SCALARS#*"${needle}"}"
+    local val="${rest%%$'\n'*}"
+    val="$(plume_services_manifest_interpolate "${val}")"
+    [[ -n "${val}" ]] || return 1
+    printf '%s' "${val}"
+    return 0
+  fi
   return 1
 }
 
@@ -126,7 +166,9 @@ plume_services_manifest_yaml_list() {
   local -a items=()
 
   while IFS= read -r line; do
-    trimmed="$(plume_services_manifest_trim "${line}")"
+    trimmed="${line%%#*}"
+    trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
+    trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
     [[ -z "${trimmed}" ]] && continue
 
     if [[ "${trimmed}" == "services:" ]]; then
@@ -196,7 +238,9 @@ plume_services_manifest_yaml_inline_field() {
 
   local line trimmed in_services="false" rest val
   while IFS= read -r line; do
-    trimmed="$(plume_services_manifest_trim "${line}")"
+    trimmed="${line%%#*}"
+    trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
+    trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
     [[ -z "${trimmed}" ]] && continue
 
     if [[ "${trimmed}" == "services:" ]]; then
@@ -238,17 +282,7 @@ plume_services_manifest_service_field() {
   local file="$1"
   local section="$2"
   local key="$3"
-  local v=""
-
-  if v="$(plume_services_manifest_yaml_scalar "${file}" "${section}" "${key}" 2>/dev/null)"; then
-    printf '%s' "${v}"
-    return 0
-  fi
-  if v="$(plume_services_manifest_yaml_inline_field "${file}" "${section}" "${key}" 2>/dev/null)"; then
-    printf '%s' "${v}"
-    return 0
-  fi
-  return 1
+  plume_services_manifest_yaml_scalar "${file}" "${section}" "${key}"
 }
 
 # Single mapping table: registry service → PLUME_* env keys (enabled + version).
