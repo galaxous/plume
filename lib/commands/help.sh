@@ -115,6 +115,8 @@ COMMANDS:
                              Manage wildcard *.test local DNS (dnsmasq + OS resolver)
   api status|token create|list|revoke ...
                              Manage local HTTP API (127.0.0.1:4177) and scoped Bearer tokens
+  gui [--web] [--port <n>] [--dry-run] [--json]
+  open [--web] [--port <n>]  Open Plume Desktop Control Center or Local Web UI in browser
   trust [status] [--dry-run] [--gui]
                              Install scoped /etc/sudoers.d/plume for passwordless nginx/DNS reloads
   untrust [--dry-run] [--gui]

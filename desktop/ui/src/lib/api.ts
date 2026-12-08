@@ -134,6 +134,16 @@ export interface TrustStatusData {
   hint: string;
 }
 
+export interface PhpVersionsData {
+  default: string;
+  installed: string[];
+}
+
+export interface PhpExtRow {
+  php: string;
+  resolved: string;
+}
+
 const DEFAULT_BASE_URL = "http://127.0.0.1:4177";
 
 declare global {
@@ -213,10 +223,11 @@ export const plumeApi = {
   listSites: () => apiFetch<{ ok: boolean; data?: { sites?: SiteItem[] } }>("/api/v1/sites"),
   getSite: (id: string) => apiFetch<{ ok: boolean; data?: SiteItem & { domains?: string[] | string } }>(`/api/v1/sites/${encodeURIComponent(id)}`),
   createSite: (payload: {
-    path: string;
+    path?: string;
     domain: string;
     server?: string;
     php?: string;
+    upstream?: string;
     horizon?: boolean;
     publish?: boolean;
     reload?: boolean;
@@ -228,6 +239,8 @@ export const plumeApi = {
       domain?: string;
       server?: string;
       php?: string;
+      upstream?: string;
+      clear_upstream?: boolean;
       horizon?: boolean;
       cert_id?: string;
       clear_cert?: boolean;
@@ -302,6 +315,26 @@ export const plumeApi = {
   listCerts: () => apiFetch<{ ok: boolean; stdout?: string }>("/api/v1/certs"),
   trustCa: () => apiFetch<{ ok: boolean; stdout?: string }>("/api/v1/certs/trust-ca", { method: "POST" }),
   listRuntimes: () => apiFetch<{ ok: boolean; data?: { runtimes?: RuntimeItem[] } }>("/api/v1/runtimes"),
+  listPhp: () => apiFetch<{ ok: boolean; data?: PhpVersionsData; stdout?: string }>("/api/v1/php"),
+  setPhpDefault: (version: string) =>
+    apiFetch<{ ok: boolean; stdout?: string; stderr?: string }>("/api/v1/php/default", {
+      method: "PUT",
+      body: JSON.stringify({ version }),
+    }),
+  installPhp: (version: string) =>
+    apiFetch<{ ok: boolean; stdout?: string; stderr?: string }>("/api/v1/php/install", {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    }),
+  phpExtResolve: (version = "all") =>
+    apiFetch<{ ok: boolean; data?: { rows?: PhpExtRow[] }; stdout?: string; stderr?: string }>(
+      `/api/v1/php/ext?version=${encodeURIComponent(version)}`
+    ),
+  phpExtSync: (version = "all") =>
+    apiFetch<{ ok: boolean; stdout?: string; stderr?: string }>("/api/v1/php/ext/sync", {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    }),
   doctorCheck: () => apiFetch<{ ok: boolean; stdout?: string; stderr?: string }>("/api/v1/doctor"),
   queueStatus: (path?: string) =>
     apiFetch<{ ok: boolean; stdout?: string; stderr?: string }>(

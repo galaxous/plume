@@ -152,6 +152,8 @@ run_ci_release_suite() {
   run_step "phase32-v1-packaging" "phase32_v1_packaging_smoke.sh"
   run_step "phase33-local-api" "phase33_local_api_smoke.sh"
   run_step "phase34-trust-privilege" "phase34_trust_privilege_smoke.sh"
+  run_step "phase35-polyglot-proxy" "phase35_polyglot_proxy_smoke.sh"
+  run_step "phase36-gui-command" "phase36_gui_command_smoke.sh"
 }
 
 run_phase11_full_suite() {

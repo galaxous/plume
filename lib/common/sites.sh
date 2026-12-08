@@ -268,6 +268,13 @@ plume_sites_record_php_upstream() {
   printf '%s' "${value}"
 }
 
+plume_sites_record_upstream() {
+  local file="$1"
+  local value
+  value="$(plume_sites_record_value "${file}" upstream)"
+  printf '%s' "${value}"
+}
+
 plume_sites_php_service_for_version() {
   local php_version="$1"
   local normalized default_norm
@@ -696,6 +703,7 @@ plume_sites_write_record() {
   local horizon="${13:-}"
   shift 13
   local domains=("$@")
+  local upstream="${PLUME_SITE_RECORD_UPSTREAM:-}"
 
   local file
   file="$(plume_sites_file "${id}")"
@@ -714,6 +722,9 @@ plume_sites_write_record() {
     printf 'php_version: %s\n' "${php_version}"
     if [[ -n "${php_upstream}" ]]; then
       printf 'php_upstream: %s\n' "${php_upstream}"
+    fi
+    if [[ -n "${upstream}" ]]; then
+      printf 'upstream: %s\n' "${upstream}"
     fi
     if [[ -n "${server_config}" ]]; then
       printf 'server_config: %s\n' "${server_config}"
@@ -826,12 +837,13 @@ plume_sites_render_config_to_file() {
   local record_file
   record_file="$(plume_sites_file "${id}")"
 
-  local server path document_root first_domain server_config port php_version php_upstream cert_id https_port cert_file cert_key tls_enabled
+  local server path document_root first_domain server_config port php_version php_upstream cert_id https_port cert_file cert_key tls_enabled upstream
   local php_upstream_override
   local -a domains=()
   server="$(plume_sites_record_value "${record_file}" server)"
   path="$(plume_sites_record_value "${record_file}" path)"
   document_root="$(plume_sites_record_value "${record_file}" document_root)"
+  upstream="$(plume_sites_record_upstream "${record_file}")"
   port="$(plume_sites_record_port "${record_file}")"
   port="$(plume_sites_effective_http_port "${port}" "${mode}")"
   php_version="$(plume_sites_record_php_version "${record_file}")"
@@ -889,6 +901,17 @@ plume_sites_render_config_to_file() {
     if [[ "${caddy_upstream}" == unix:* ]]; then
       caddy_upstream="unix//${caddy_upstream#unix:}"
     fi
+    if [[ -n "${upstream}" ]]; then
+      cat > "${temp_file}" <<EOF
+# Plume-generated caddy proxy site (${id}) [mode=${mode}, upstream=${upstream}]
+${hostnames} {
+  encode zstd gzip
+$(if [[ "${tls_enabled}" == "true" ]]; then printf '  tls %s %s\n' "${cert_file}" "${cert_key}"; fi)  reverse_proxy ${upstream}
+}
+EOF
+      mv -f "${temp_file}" "${file_path}"
+      return 0
+    fi
     cat > "${temp_file}" <<EOF
 # Plume-generated caddy site (${id}) [mode=${mode}, php=${php_version}]
 ${hostnames} {
@@ -913,6 +936,17 @@ EOF
     apache_handler="proxy:fcgi://${php_upstream}"
     if [[ "${php_upstream}" == unix:* ]]; then
       apache_handler="proxy:unix:${php_upstream#unix:}|fcgi://localhost/"
+    fi
+    if [[ -n "${upstream}" ]]; then
+      cat > "${temp_file}" <<EOF
+# Plume-generated caddy proxy site (${id}) [mode=${mode}, upstream=${upstream}]
+${hostnames} {
+  encode zstd gzip
+$(if [[ "${tls_enabled}" == "true" ]]; then printf '  tls %s %s\n' "${cert_file}" "${cert_key}"; fi)  reverse_proxy ${upstream}
+}
+EOF
+      mv -f "${temp_file}" "${file_path}"
+      return 0
     fi
     cat > "${temp_file}" <<EOF
 # Plume-generated apache2 site (${id}) [mode=${mode}, php=${php_version}]
@@ -949,6 +983,44 @@ EOF
   fi
 
   # nginx fallback
+  if [[ -n "${upstream}" ]]; then
+    cat > "${temp_file}" <<EOF
+# Plume-generated nginx proxy site (${id}) [mode=${mode}, upstream=${upstream}]
+$(if [[ "${tls_enabled}" == "true" ]]; then cat <<NG_HTTP
+server {
+    listen ${port};
+    server_name ${first_domain};
+    return 301 https://\$host:${https_port}\$request_uri;
+}
+
+NG_HTTP
+fi)
+server {
+    listen $(if [[ "${tls_enabled}" == "true" ]]; then printf '%s ssl' "${https_port}"; else printf '%s' "${port}"; fi);
+    server_name ${first_domain};
+$(if [[ "${tls_enabled}" == "true" ]]; then cat <<NG_TLS
+    ssl_certificate ${cert_file};
+    ssl_certificate_key ${cert_key};
+NG_TLS
+fi)
+
+    location / {
+        proxy_pass ${upstream};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 86400;
+    }
+}
+EOF
+    mv -f "${temp_file}" "${file_path}"
+    return 0
+  fi
+
   cat > "${temp_file}" <<EOF
 # Plume-generated nginx site (${id}) [mode=${mode}, php=${php_version}]
 $(if [[ "${tls_enabled}" == "true" ]]; then cat <<NG_HTTP

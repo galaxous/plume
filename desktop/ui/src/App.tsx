@@ -342,7 +342,12 @@ export function App() {
             <ApiTokensView tokens={tokens} apiConnected={apiConnected} onRefresh={refresh} />
           )}
           {section === "runtimes" && (
-            <RuntimesView runtimes={runtimes} loading={loading} onRefresh={refresh} />
+            <RuntimesView
+              runtimes={runtimes}
+              loading={loading}
+              apiConnected={apiConnected}
+              onRefresh={refresh}
+            />
           )}
           {section === "dns" && (
             <DnsHttpsView

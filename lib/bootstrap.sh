@@ -95,6 +95,8 @@ source "${ROOT_DIR}/lib/commands/dns.sh"
 source "${ROOT_DIR}/lib/commands/api.sh"
 # shellcheck source=commands/trust.sh
 source "${ROOT_DIR}/lib/commands/trust.sh"
+# shellcheck source=commands/gui.sh
+source "${ROOT_DIR}/lib/commands/gui.sh"
 # shellcheck source=commands/schedule_queue.sh
 source "${ROOT_DIR}/lib/commands/schedule_queue.sh"
 # shellcheck source=commands/workspace.sh
@@ -119,7 +121,7 @@ main() {
 
   local bootstrap_cmd="${PLUME_PARSED_ARGS[0]:-help}"
   case "${bootstrap_cmd}" in
-    help|-h|--help|version|--version|-v|completion|init|composer|npm|node|trust|untrust) ;;
+    help|-h|--help|version|--version|-v|completion|init|composer|npm|node|trust|untrust|gui|open) ;;
     *)
       plume_services_manifest_maybe_on_first_run_provision || return $?
       ;;
@@ -172,6 +174,7 @@ main() {
     api) cmd_api "$@" ;;
     trust) cmd_trust "$@" ;;
     untrust) cmd_untrust "$@" ;;
+    gui|open) cmd_gui "$@" ;;
     schedule) cmd_schedule "$@" ;;
     queue) cmd_queue "$@" ;;
     composer) cmd_composer "$@" ;;

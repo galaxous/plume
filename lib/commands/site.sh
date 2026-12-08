@@ -43,6 +43,8 @@ Add options:
   --server=nginx|apache2|caddy    Default: nginx
   --php=<8.1|8.2|8.3|8.4|default> PHP runtime for this site (default: global default)
   --php-upstream=<host:port|unix:/sock> Optional upstream override for this site
+  --upstream=<http(s)://host:port> Polyglot reverse-proxy upstream URL (Node/Rust/Go/Java/.NET/Python)
+  --clear-upstream                  Remove reverse-proxy upstream on site update
   --mode=native|docker-lite|laradock-bridge Default: current mode
   --port=80                        HTTP listener port
   --https-port=443                 HTTPS listener port (when cert is set)
@@ -75,6 +77,9 @@ plume_site_parse_args() {
   PLUME_SITE_MODE=""
   PLUME_SITE_PHP_VERSION=""
   PLUME_SITE_PHP_UPSTREAM=""
+  PLUME_SITE_UPSTREAM=""
+  PLUME_SITE_UPSTREAM_SET="false"
+  PLUME_SITE_CLEAR_UPSTREAM="false"
   PLUME_SITE_PORT="80"
   PLUME_SITE_HTTPS_PORT="${PLUME_WEB_HTTPS_PORT:-443}"
   PLUME_SITE_DOCUMENT_ROOT="public"
@@ -107,6 +112,8 @@ plume_site_parse_args() {
       --php=*) PLUME_SITE_PHP_VERSION="${arg#*=}"; PLUME_SITE_PHP_VERSION_SET="true" ;;
       --php-version=*) PLUME_SITE_PHP_VERSION="${arg#*=}"; PLUME_SITE_PHP_VERSION_SET="true" ;;
       --php-upstream=*) PLUME_SITE_PHP_UPSTREAM="${arg#*=}"; PLUME_SITE_PHP_UPSTREAM_SET="true" ;;
+      --upstream=*) PLUME_SITE_UPSTREAM="${arg#*=}"; PLUME_SITE_UPSTREAM_SET="true" ;;
+      --clear-upstream) PLUME_SITE_CLEAR_UPSTREAM="true" ;;
       --mode=*) PLUME_SITE_MODE="${arg#*=}" ;;
       --port=*) PLUME_SITE_PORT="${arg#*=}"; PLUME_SITE_PORT_SET="true" ;;
       --https-port=*) PLUME_SITE_HTTPS_PORT="${arg#*=}"; PLUME_SITE_HTTPS_PORT_SET="true" ;;
@@ -367,6 +374,15 @@ plume_site_validate_php_upstream() {
   return 1
 }
 
+plume_site_validate_proxy_upstream() {
+  local value="${1:-}"
+  [[ -n "${value}" ]] || return 0
+  if [[ "${value}" =~ ^https?://[A-Za-z0-9._:/-]+$ ]]; then
+    return 0
+  fi
+  return 1
+}
+
 plume_site_resolve_server_config() {
   local server="$1"
   local configured="${2:-}"
@@ -390,13 +406,17 @@ plume_site_resolve_server_config() {
 }
 
 cmd_site_add() {
-  local path domain server php_version php_upstream port https_port cert_id document_root publish force server_config server_config_set dry_run
+  local path domain server php_version php_upstream upstream port https_port cert_id document_root publish force server_config server_config_set dry_run
   local mode_override=""
   mode_override="$(plume_site_mode_override_from_args "$@")" || return 2
   plume_site_parse_args "$@" || return 2
 
   if [[ "${PLUME_SITE_CLEAR_CERT}" == "true" ]]; then
     plume_err "--clear-cert is only supported for site update"
+    return 2
+  fi
+  if [[ "${PLUME_SITE_CLEAR_UPSTREAM}" == "true" ]]; then
+    plume_err "--clear-upstream is only supported for site update"
     return 2
   fi
 
@@ -406,6 +426,7 @@ cmd_site_add() {
   server="${PLUME_SITE_SERVER}"
   php_version="${PLUME_SITE_PHP_VERSION:-default}"
   php_upstream="${PLUME_SITE_PHP_UPSTREAM}"
+  upstream="${PLUME_SITE_UPSTREAM}"
   port="${PLUME_SITE_PORT}"
   https_port="${PLUME_SITE_HTTPS_PORT}"
   cert_id="${PLUME_SITE_CERT_ID}"
@@ -416,6 +437,14 @@ cmd_site_add() {
   server_config="${PLUME_SITE_SERVER_CONFIG}"
   server_config_set="${PLUME_SITE_SERVER_CONFIG_SET}"
 
+  if [[ -n "${upstream}" ]] && ! plume_site_validate_proxy_upstream "${upstream}"; then
+    plume_err "invalid upstream url: ${upstream} (expected http://host:port or https://host:port)"
+    return 2
+  fi
+
+  if [[ -z "${path}" && -n "${upstream}" ]]; then
+    path="/tmp"
+  fi
   if [[ -z "${path}" ]]; then
     if ! plume_site_prompt "Project path" path; then
       plume_err "project path is required"
@@ -534,7 +563,7 @@ cmd_site_add() {
     return 0
   fi
 
-  if ! plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon_flag}" "${domains[@]}"; then
+  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon_flag}" "${domains[@]}"; then
     return 2
   fi
 
@@ -602,7 +631,7 @@ cmd_site_update() {
   file="$(plume_sites_file "${site_id}")"
   original_mode="$(plume_site_record_mode "${site_id}" || true)"
 
-  local current_path current_server current_port current_https_port current_cert_id current_document_root current_server_config current_php_version current_php_upstream current_horizon
+  local current_path current_server current_port current_https_port current_cert_id current_document_root current_server_config current_php_version current_php_upstream current_upstream current_horizon
   current_path="$(plume_sites_record_value "${file}" path)"
   current_server="$(plume_sites_record_value "${file}" server)"
   current_port="$(plume_sites_record_port "${file}")"
@@ -612,6 +641,7 @@ cmd_site_update() {
   current_server_config="$(plume_sites_record_server_config "${file}")"
   current_php_version="$(plume_sites_record_php_version "${file}")"
   current_php_upstream="$(plume_sites_record_php_upstream "${file}")"
+  current_upstream="$(plume_sites_record_upstream "${file}")"
   current_horizon="$(plume_sites_record_horizon_enabled "${file}")"
   [[ -n "${current_document_root}" ]] || current_document_root="public"
 
@@ -619,6 +649,7 @@ cmd_site_update() {
   local server="${current_server}"
   local php_version="${current_php_version}"
   local php_upstream="${current_php_upstream}"
+  local upstream="${current_upstream}"
   local horizon="${current_horizon}"
   local port="${current_port}"
   local https_port="${current_https_port}"
@@ -668,6 +699,19 @@ cmd_site_update() {
   fi
   if [[ "${PLUME_SITE_PHP_UPSTREAM_SET}" == "true" ]]; then
     php_upstream="${PLUME_SITE_PHP_UPSTREAM}"
+  fi
+  if [[ "${PLUME_SITE_CLEAR_UPSTREAM}" == "true" && "${PLUME_SITE_UPSTREAM_SET}" == "true" ]]; then
+    plume_err "use either --clear-upstream or --upstream, not both"
+    return 2
+  fi
+  if [[ "${PLUME_SITE_CLEAR_UPSTREAM}" == "true" ]]; then
+    upstream=""
+  elif [[ "${PLUME_SITE_UPSTREAM_SET}" == "true" ]]; then
+    if ! plume_site_validate_proxy_upstream "${PLUME_SITE_UPSTREAM}"; then
+      plume_err "invalid upstream url: ${PLUME_SITE_UPSTREAM} (expected http://host:port or https://host:port)"
+      return 2
+    fi
+    upstream="${PLUME_SITE_UPSTREAM}"
   fi
   if [[ "${PLUME_SITE_HORIZON_SET}" == "true" ]]; then
     horizon="${PLUME_SITE_HORIZON}"
@@ -777,7 +821,7 @@ cmd_site_update() {
   rollback_record="$(mktemp)"
   cp -f "${file}" "${rollback_record}"
 
-  if ! plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon}" "${domains[@]}"; then
+  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon}" "${domains[@]}"; then
     rm -f "${rollback_record}"
     return 2
   fi
@@ -983,11 +1027,12 @@ cmd_site_list() {
     local first="true"
     while IFS= read -r site_id; do
       [[ -z "${site_id}" ]] && continue
-      local file path server php_version port https_port cert_id status first_domain horizon_enabled path_exists
+      local file path server php_version upstream port https_port cert_id status first_domain horizon_enabled path_exists
       file="$(plume_sites_file "${site_id}")"
       path="$(plume_sites_record_value "${file}" path)"
       server="$(plume_sites_record_value "${file}" server)"
       php_version="$(plume_sites_record_php_version "${file}")"
+      upstream="$(plume_sites_record_upstream "${file}")"
       port="$(plume_sites_record_port "${file}")"
       https_port="$(plume_sites_record_https_port "${file}")"
       cert_id="$(plume_sites_record_cert_id "${file}")"
@@ -1007,8 +1052,8 @@ cmd_site_list() {
       else
         printf ','
       fi
-      printf '{"id":"%s","path":"%s","path_exists":%s,"server":"%s","php_version":"%s","horizon":%s,"port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
-        "${site_id}" "${path}" "${path_exists}" "${server}" "${php_version}" "${horizon_enabled}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
+      printf '{"id":"%s","path":"%s","path_exists":%s,"server":"%s","php_version":"%s","upstream":"%s","horizon":%s,"port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
+        "${site_id}" "${path}" "${path_exists}" "${server}" "${php_version}" "${upstream}" "${horizon_enabled}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
     done < <(plume_sites_index_ids)
     printf ']},"warnings":[],"errors":[]}\n'
     return 0
@@ -1029,7 +1074,7 @@ cmd_site_check() {
     return 2
   fi
 
-  local file="" path="" server="" php_version="" php_upstream="" resolved_upstream="" port="" https_port="" cert_id="" status="" document_root="" server_config=""
+  local file="" path="" server="" php_version="" php_upstream="" upstream="" resolved_upstream="" port="" https_port="" cert_id="" status="" document_root="" server_config=""
   local mode="" strict_enabled="false" strict_include_dir="" strict_include_target=""
   local effective_http_port="" first_domain="" url_http="" url_https="" access_hint="" json_warnings=""
   file="$(plume_sites_file "${site_id}")"
@@ -1039,6 +1084,7 @@ cmd_site_check() {
   server="$(plume_sites_record_value "${file}" server)"
   php_version="$(plume_sites_record_php_version "${file}")"
   php_upstream="$(plume_sites_record_php_upstream "${file}")"
+  upstream="$(plume_sites_record_upstream "${file}")"
   if [[ -n "${php_upstream}" ]]; then
     resolved_upstream="${php_upstream}"
   else
@@ -1103,8 +1149,8 @@ cmd_site_check() {
   fi
 
   if [[ "${PLUME_OUTPUT:-text}" == "json" ]]; then
-    printf '{"ok":true,"command":"site check","data":{"id":"%s","mode":"%s","path":"%s","server":"%s","php_version":"%s","php_upstream":"%s","php_upstream_resolved":"%s","strict_enabled":%s,"strict_include_dir":"%s","strict_include_target":"%s","port":%s,"effective_http_port":%s,"https_port":%s,"url_http":"%s","url_https":"%s","access_hint":"%s","tcc_risk":%s,"cert_id":"%s","status":"%s","document_root":"%s","server_config":"%s","domains":[' \
-      "${site_id}" "${mode}" "${path}" "${server}" "${php_version}" "${php_upstream}" "${resolved_upstream}" "${strict_enabled}" "${strict_include_dir}" "${strict_include_target}" "${port}" "${effective_http_port}" "${https_port}" "${url_http}" "${url_https}" "$(printf '%s' "${access_hint}" | sed 's/\\/\\\\/g; s/"/\\"/g')" "${tcc_risk}" "${cert_id}" "${status}" "${document_root}" "${server_config}"
+    printf '{"ok":true,"command":"site check","data":{"id":"%s","mode":"%s","path":"%s","server":"%s","php_version":"%s","php_upstream":"%s","php_upstream_resolved":"%s","upstream":"%s","strict_enabled":%s,"strict_include_dir":"%s","strict_include_target":"%s","port":%s,"effective_http_port":%s,"https_port":%s,"url_http":"%s","url_https":"%s","access_hint":"%s","tcc_risk":%s,"cert_id":"%s","status":"%s","document_root":"%s","server_config":"%s","domains":[' \
+      "${site_id}" "${mode}" "${path}" "${server}" "${php_version}" "${php_upstream}" "${resolved_upstream}" "${upstream}" "${strict_enabled}" "${strict_include_dir}" "${strict_include_target}" "${port}" "${effective_http_port}" "${https_port}" "${url_http}" "${url_https}" "$(printf '%s' "${access_hint}" | sed 's/\\/\\\\/g; s/"/\\"/g')" "${tcc_risk}" "${cert_id}" "${status}" "${document_root}" "${server_config}"
     local first="true"
     local domain
     while IFS= read -r domain; do
@@ -1130,6 +1176,9 @@ cmd_site_check() {
   printf '%s\n' "php_version: ${php_version}"
   printf '%s\n' "php_upstream: ${php_upstream}"
   printf '%s\n' "php_upstream_resolved: ${resolved_upstream}"
+  if [[ -n "${upstream}" ]]; then
+    printf '%s\n' "upstream: ${upstream}"
+  fi
   printf '%s\n' "strict_enabled: ${strict_enabled}"
   printf '%s\n' "strict_include_dir: ${strict_include_dir}"
   printf '%s\n' "strict_include_target: ${strict_include_target}"

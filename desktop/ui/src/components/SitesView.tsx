@@ -67,6 +67,7 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
   const [addPreset, setAddPreset] = useState<"php" | "proxy" | "static">("php");
   const [addDomain, setAddDomain] = useState("");
   const [addPath, setAddPath] = useState("");
+  const [addUpstream, setAddUpstream] = useState("http://127.0.0.1:3000");
   const [addServer, setAddServer] = useState<"nginx" | "caddy" | "apache2">("nginx");
   const [addPhp, setAddPhp] = useState("8.3");
   const [addHorizon, setAddHorizon] = useState(false);
@@ -157,8 +158,9 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
   };
 
   const handleCreate = async () => {
-    if (!addDomain.trim() || !addPath.trim()) {
-      notify("err", "Domain ve dizin yolu zorunludur.");
+    const isProxy = addPreset === "proxy";
+    if (!addDomain.trim() || (!isProxy && !addPath.trim()) || (isProxy && !addUpstream.trim())) {
+      notify("err", isProxy ? "Domain ve Upstream URL zorunludur." : "Domain ve dizin yolu zorunludur.");
       return;
     }
     if (!apiConnected) {
@@ -169,9 +171,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
     try {
       await plumeApi.createSite({
         domain: addDomain.trim(),
-        path: addPath.trim(),
+        path: addPath.trim() || undefined,
         server: addServer,
         php: addPreset === "php" ? addPhp : undefined,
+        upstream: isProxy ? addUpstream.trim() : undefined,
         horizon: addPreset === "php" ? addHorizon : false,
         publish: true,
         reload: true,
@@ -198,6 +201,8 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
         path: editPath.trim(),
         server: editServer,
         php: editRuntimeType === "php" ? editPhp : undefined,
+        upstream: editRuntimeType === "proxy" ? editUpstream.trim() : undefined,
+        clear_upstream: editRuntimeType !== "proxy",
         horizon: editRuntimeType === "php" ? editHorizon : false,
         publish: true,
         reload: true,
@@ -442,11 +447,15 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                   <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                     {site.server}
                   </span>
-                  {phpVer && (
+                  {site.upstream ? (
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-600 dark:text-sky-400">
+                      → {site.upstream}
+                    </span>
+                  ) : phpVer ? (
                     <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[10px] text-indigo-600 dark:text-indigo-300">
                       PHP {phpVer}
                     </span>
-                  )}
+                  ) : null}
                   {site.horizon && (
                     <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-300">
                       Horizon
@@ -937,8 +946,24 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                 />
               </div>
 
+              {addPreset === "proxy" && (
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-500">
+                    Upstream URL (Node / Rust / Go / Java / .NET / Python)
+                  </label>
+                  <input
+                    value={addUpstream}
+                    onChange={(e) => setAddUpstream(e.target.value)}
+                    placeholder="http://127.0.0.1:3000"
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-1.5 font-mono text-xs dark:border-zinc-700"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500">Proje Yolu</label>
+                <label className="block text-[11px] font-medium text-zinc-500">
+                  Proje Yolu {addPreset === "proxy" ? "(Opsiyonel)" : ""}
+                </label>
                 <input
                   value={addPath}
                   onChange={(e) => setAddPath(e.target.value)}

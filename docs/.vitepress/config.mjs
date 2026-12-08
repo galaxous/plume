@@ -81,6 +81,7 @@ export default defineConfig({
             { text: 'security', link: '/commands/security' },
             { text: 'dns', link: '/commands/dns' },
             { text: 'api', link: '/commands/api' },
+            { text: 'gui / open', link: '/commands/gui' },
             { text: 'trust / untrust', link: '/commands/trust' },
             { text: 'sync', link: '/commands/sync' },
             { text: 'status / health / logs', link: '/commands/status-health-logs' },

@@ -35,8 +35,8 @@ Tokens are created via `plumectl api token create --name=<name> --scopes=<csv>` 
 | `POST` | `/api/v1/services/use` | `services:write` | Switch active native DB engine (`mariadb` / `mysql` / `postgres`) |
 | `GET` | `/api/v1/sites` | `read` | JSON site list |
 | `GET` | `/api/v1/sites/{id}` | `read` | Detailed site metadata (`site check`) |
-| `POST` | `/api/v1/sites` | `sites:write` | Register/publish site (supports `php`, `horizon`, `publish`, `reload`) |
-| `PUT` | `/api/v1/sites/{id}` | `sites:write` | Update site (`path`, `domain`, `server`, `php`, `horizon`, `cert_id`, `clear_cert`, `publish`, `reload`) |
+| `POST` | `/api/v1/sites` | `sites:write` | Register/publish site (supports `php`, `upstream`, `horizon`, `publish`, `reload`) |
+| `PUT` | `/api/v1/sites/{id}` | `sites:write` | Update site (`path`, `domain`, `server`, `php`, `upstream`, `clear_upstream`, `horizon`, `cert_id`, `clear_cert`, `publish`, `reload`) |
 | `POST` | `/api/v1/sites/{id}/publish` | `sites:write` | Rebuild site snippet and reload web server |
 | `POST` | `/api/v1/sites/{id}/ssl` | `sites:write` | Issue/bind local SSL cert (`enable: true`) or clear cert (`enable: false`) + reload |
 | `GET` | `/api/v1/sites/{id}/config` | `read` | Project `.env`, `plume.yml`, and active Nginx/web vhost config |
@@ -51,8 +51,11 @@ Tokens are created via `plumectl api token create --name=<name> --scopes=<csv>` 
 | `GET` | `/api/v1/backups` | `read` | List backup archives under state backups directory |
 | `POST` | `/api/v1/backups` | `admin` | Create backup archive (`scope`: `all`, `config`, `db`) |
 | `POST` | `/api/v1/backups/{id}/restore` | `admin` | Restore backup archive (supports `dry_run: true`) |
-| `GET` | `/api/v1/php` | `read` | Installed PHP versions |
+| `GET` | `/api/v1/php` | `read` | Installed & default PHP versions JSON (`plumectl --json php list`) |
 | `PUT` | `/api/v1/php/default` | `admin` | Switch default PHP version |
+| `POST` | `/api/v1/php/install` | `admin` | Register/install PHP version in native matrix (`{ "version": "8.4" }`) |
+| `GET` | `/api/v1/php/ext?version=all` | `read` | Resolve configured PHP extensions per version (`plumectl --json php ext resolve`) |
+| `POST` | `/api/v1/php/ext/sync` | `admin` | Sync PHP extensions (`{ "version": "all" }`) |
 | `GET` | `/api/v1/dns/status` | `read` | Wildcard DNS status |
 | `GET` | `/api/v1/doctor` | `read` | Doctor diagnostics |
 | `GET` | `/api/v1/queue/status?path=...` | `read` | Queue / Horizon / Supervisor status |

@@ -1,4 +1,4 @@
-.TH PLUMECTL 1 "2026-12-02" "Plume" "User Commands"
+.TH PLUMECTL 1 "2026-12-08" "Plume" "User Commands"
 .SH NAME
 plumectl \- Plume Laravel local and production operations CLI (alias: plume)
 .SH SYNOPSIS
@@ -44,7 +44,7 @@ Bootstrap shell shims, host profile, first-run checklist, or macOS permissions.
 Inspect or switch runtime mode and workspace path.
 .TP
 .B site \fIadd|update|publish|list|check|remove|modes\fR
-Register and publish local web server sites with optional TLS and Horizon.
+Register and publish local web server sites (PHP/Laravel or polyglot \fB--upstream\fR reverse proxy) with optional TLS and Horizon.
 .TP
 .B services \fIsupported|status|install|up|down|restart|health|logs|use|url|credentials\fR
 Orchestrate native, docker-lite, or laradock-bridge stack services.
@@ -54,6 +54,15 @@ Manage multi-version native PHP installations, extensions, and CLI shims.
 .TP
 .B dns \fIstatus|install|uninstall\fR
 Configure wildcard \fB*.test\fR local DNS via dnsmasq and OS resolver.
+.TP
+.B api \fIstatus|token create|token list|token revoke\fR
+Manage the loopback Local HTTP API (\fB127.0.0.1:4177\fR) and SHA-256 scoped Bearer tokens.
+.TP
+.B gui|open \fI[--web] [--port <port>] [--dry-run] [--json]\fR
+Open the native Plume Desktop Control Center or embedded browser Web UI.
+.TP
+.B trust|untrust \fI[status] [--dry-run] [--gui] [--json]\fR
+Install or remove scoped \fI/etc/sudoers.d/plume\fR rules for passwordless web/DNS reloads.
 .TP
 .B security \fIcheck|secrets|cert\fR
 Run security checks, manage local secrets, trust a local Root CA, and issue TLS certs.

@@ -34,3 +34,25 @@ jobs:
 
       - name: Run release smoke suite
         run: bash ./tests/run_smoke_suite.sh --release
+
+  desktop-ci:
+    name: Desktop API & Web UI build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/ui/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test plume-api crate
+        run: cargo test --manifest-path desktop/Cargo.toml -p plume-api
+
+      - name: Build Desktop / Web UI
+        run: npm --prefix desktop/ui ci && npm --prefix desktop/ui run build

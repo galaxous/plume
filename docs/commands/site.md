@@ -29,6 +29,8 @@ The `site` command operates at site level only. For site details use `plumectl s
 - `--server=nginx|apache2|caddy` (default: `nginx`)
 - `--php=<8.1|8.2|8.3|8.4|default>` (default: `PLUME_PHP_DEFAULT_VERSION`)
 - `--php-upstream=<host:port|unix:/sock>` (optional; per-site upstream override)
+- `--upstream=<http(s)://host:port>` (optional; polyglot reverse-proxy upstream for Node/Rust/Go/Java/.NET/Python apps with WebSocket upgrade support)
+- `--clear-upstream` (optional for `site update`; clears the reverse-proxy upstream and restores standard PHP/static serving)
 - `--mode=native|docker-lite|laradock-bridge` (default: active mode)
   - if given on `site update`, overrides the record mode
 - `--port=<port>` (default: `80`)

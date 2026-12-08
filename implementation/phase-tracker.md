@@ -46,6 +46,10 @@ After every PR/commit, update the relevant row and phase file.
 | 32 | v1.0 Packaging & Release Automation (.deb/.rpm, Man Page, SHA-256) | done | @team | 2026-12-02 | 2026-12-02 | 2026-12-02 | [phase-32](./phases/phase-32.md) |
 | 33 | Native Desktop Control Center, Web UI & Local HTTP REST API | done | @team | 2026-12-03 | 2026-12-07 | 2026-12-07 | [phase-33](./phases/phase-33.md) |
 | 34 | Hybrid Privilege Trust (`plumectl trust`) & CLI 10x-23x Performance Optimization | done | @team | 2026-12-04 | 2026-12-07 | 2026-12-07 | [phase-34](./phases/phase-34.md) |
+| 35 | Polyglot Reverse Proxy (`--upstream`) & WebSocket Support | done | @team | 2026-12-08 | 2026-12-08 | 2026-12-08 | [phase-35](./phases/phase-35.md) |
+| 36 | Native Desktop UX Polish & `plumectl gui` / `plumectl open` | done | @team | 2026-12-08 | 2026-12-08 | 2026-12-08 | [phase-36](./phases/phase-36.md) |
+| 37 | Interactive PHP & Runtime Management | done | @team | 2026-12-08 | 2026-12-08 | 2026-12-08 | [phase-37](./phases/phase-37.md) |
+| 38 | Docs & CI v1.0 Readiness | done | @team | 2026-12-08 | 2026-12-08 | 2026-12-08 | [phase-38](./phases/phase-38.md) |
 
 ## Update Rules
 

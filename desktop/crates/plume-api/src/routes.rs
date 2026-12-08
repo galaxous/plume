@@ -454,12 +454,22 @@ async fn list_sites(State(state): State<Arc<AppState>>, headers: HeaderMap) -> i
         .into_response()
 }
 
+fn is_safe_upstream_url(val: &str) -> bool {
+    let trimmed = val.trim();
+    (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
+        && trimmed.len() <= 256
+        && trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/'))
+}
+
 #[derive(Deserialize)]
 struct CreateSitePayload {
-    path: String,
+    path: Option<String>,
     domain: String,
     server: Option<String>,
     php: Option<String>,
+    upstream: Option<String>,
     horizon: Option<bool>,
     publish: Option<bool>,
     reload: Option<bool>,
@@ -473,7 +483,28 @@ async fn create_site(
     if let Err(err) = extract_and_authorize(&state, &headers, "sites:write") {
         return err.into_response();
     }
-    if body.path.trim().is_empty() || !is_safe_ident(&body.domain) {
+    let upstream = body
+        .upstream
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    if let Some(ref u) = upstream {
+        if !is_safe_upstream_url(u) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"ok": false, "error": "invalid_upstream_url"})),
+            )
+                .into_response();
+        }
+    }
+    let path_str = body
+        .path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    if (path_str.is_none() && upstream.is_none()) || !is_safe_ident(&body.domain) {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"ok": false, "error": "invalid_path_or_domain"})),
@@ -491,10 +522,15 @@ async fn create_site(
     let mut args = vec![
         "site".into(),
         "add".into(),
-        format!("--path={}", body.path),
         format!("--domain={}", body.domain),
         format!("--server={server}"),
     ];
+    if let Some(p) = path_str {
+        args.push(format!("--path={p}"));
+    }
+    if let Some(u) = upstream {
+        args.push(format!("--upstream={u}"));
+    }
     if let Some(php) = body.php {
         if is_safe_ident(&php) {
             args.push(format!("--php={php}"));
@@ -538,6 +574,8 @@ struct UpdateSitePayload {
     domain: Option<String>,
     server: Option<String>,
     php: Option<String>,
+    upstream: Option<String>,
+    clear_upstream: Option<bool>,
     horizon: Option<bool>,
     cert_id: Option<String>,
     clear_cert: Option<bool>,
@@ -585,6 +623,21 @@ async fn update_site(
     if let Some(php) = body.php {
         if is_safe_ident(&php) {
             args.push(format!("--php={php}"));
+        }
+    }
+    if body.clear_upstream.unwrap_or(false) {
+        args.push("--clear-upstream".into());
+    } else if let Some(u) = body.upstream {
+        let trimmed = u.trim();
+        if !trimmed.is_empty() {
+            if !is_safe_upstream_url(trimmed) {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"ok": false, "error": "invalid_upstream_url"})),
+                )
+                    .into_response();
+            }
+            args.push(format!("--upstream={trimmed}"));
         }
     }
     if let Some(h) = body.horizon {
@@ -752,29 +805,44 @@ async fn remove_site(
         .into_response()
 }
 
+fn is_valid_php_version(v: &str) -> bool {
+    let mut parts = v.split('.');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(major), Some(minor), None) => {
+            !major.is_empty()
+                && !minor.is_empty()
+                && major.len() <= 2
+                && minor.len() <= 2
+                && major.chars().all(|c| c.is_ascii_digit())
+                && minor.chars().all(|c| c.is_ascii_digit())
+        }
+        _ => false,
+    }
+}
+
 async fn list_php(State(state): State<Arc<AppState>>, headers: HeaderMap) -> impl IntoResponse {
     if let Err(err) = extract_and_authorize(&state, &headers, "read") {
         return err.into_response();
     }
-    exec_json_or_text(&state, vec!["php".into(), "list".into()])
+    exec_json_or_text(&state, vec!["--json".into(), "php".into(), "list".into()])
         .await
         .into_response()
 }
 
 #[derive(Deserialize)]
-struct PhpDefaultPayload {
+struct PhpVersionPayload {
     version: String,
 }
 
 async fn set_php_default(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    Json(body): Json<PhpDefaultPayload>,
+    Json(body): Json<PhpVersionPayload>,
 ) -> impl IntoResponse {
     if let Err(err) = extract_and_authorize(&state, &headers, "admin") {
         return err.into_response();
     }
-    if !is_safe_ident(&body.version) {
+    if !is_valid_php_version(&body.version) {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"ok": false, "error": "invalid_php_version"})),
@@ -784,6 +852,93 @@ async fn set_php_default(
     exec_json_or_text(&state, vec!["php".into(), "use".into(), body.version])
         .await
         .into_response()
+}
+
+async fn install_php(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<PhpVersionPayload>,
+) -> impl IntoResponse {
+    if let Err(err) = extract_and_authorize(&state, &headers, "admin") {
+        return err.into_response();
+    }
+    if !is_valid_php_version(&body.version) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "invalid_php_version"})),
+        )
+            .into_response();
+    }
+    exec_json_or_text(&state, vec!["php".into(), "install".into(), body.version])
+        .await
+        .into_response()
+}
+
+#[derive(Deserialize, Default)]
+struct PhpExtQuery {
+    version: Option<String>,
+}
+
+async fn php_ext_resolve(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<PhpExtQuery>,
+) -> impl IntoResponse {
+    if let Err(err) = extract_and_authorize(&state, &headers, "read") {
+        return err.into_response();
+    }
+    let target = q.version.unwrap_or_else(|| "all".to_string());
+    if target != "all" && !is_valid_php_version(&target) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "invalid_php_version"})),
+        )
+            .into_response();
+    }
+    exec_json_or_text(
+        &state,
+        vec![
+            "--json".into(),
+            "php".into(),
+            "ext".into(),
+            "resolve".into(),
+            target,
+        ],
+    )
+    .await
+    .into_response()
+}
+
+#[derive(Deserialize, Default)]
+struct PhpExtSyncPayload {
+    version: Option<String>,
+}
+
+async fn php_ext_sync(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Option<Json<PhpExtSyncPayload>>,
+) -> impl IntoResponse {
+    if let Err(err) = extract_and_authorize(&state, &headers, "admin") {
+        return err.into_response();
+    }
+    let target = body
+        .and_then(|b| b.0.version)
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "all".to_string());
+    if target != "all" && !is_valid_php_version(&target) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "error": "invalid_php_version"})),
+        )
+            .into_response();
+    }
+    exec_json_or_text(
+        &state,
+        vec!["php".into(), "ext".into(), "sync".into(), target],
+    )
+    .await
+    .into_response()
 }
 
 async fn dns_status(State(state): State<Arc<AppState>>, headers: HeaderMap) -> impl IntoResponse {
@@ -1840,6 +1995,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/backups/:id/restore", post(restore_backup))
         .route("/api/v1/php", get(list_php))
         .route("/api/v1/php/default", put(set_php_default))
+        .route("/api/v1/php/install", post(install_php))
+        .route("/api/v1/php/ext", get(php_ext_resolve))
+        .route("/api/v1/php/ext/sync", post(php_ext_sync))
         .route("/api/v1/runtimes", get(list_runtimes))
         .route("/api/v1/dns/status", get(dns_status))
         .route("/api/v1/dns/install", post(dns_install))
@@ -1862,4 +2020,19 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .fallback(get(serve_ui_asset))
         .layer(cors)
         .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_php_version;
+
+    #[test]
+    fn php_version_validation_works() {
+        assert!(is_valid_php_version("8.1"));
+        assert!(is_valid_php_version("8.4"));
+        assert!(!is_valid_php_version("8"));
+        assert!(!is_valid_php_version("8.3.1"));
+        assert!(!is_valid_php_version("8.3;rm"));
+        assert!(!is_valid_php_version("all"));
+    }
 }

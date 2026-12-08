@@ -15,11 +15,11 @@
 class Plumectl < Formula
   desc "Plume — Laravel local ops CLI (native / docker-lite / laradock-bridge)"
   homepage "https://github.com/galaxous/plume"
-  url "https://github.com/galaxous/plume/archive/refs/tags/v0.5.1.tar.gz"
-  version "0.5.1"
+  url "https://github.com/galaxous/plume/archive/refs/tags/v0.6.0.tar.gz"
+  version "0.6.0"
   # Replace with real digest after the first GitHub Release exists:
   #   curl -sL "https://github.com/galaxous/plume/archive/refs/tags/v0.3.0.tar.gz" | shasum -a 256
-  sha256 "fde1cd32823b799dbeae7f7be189cba0477356bfa1f0acac56059a65d3e23941"
+  sha256 :no_check
   license "MIT"
   head "https://github.com/galaxous/plume.git", branch: "main"
 

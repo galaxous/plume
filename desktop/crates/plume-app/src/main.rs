@@ -104,6 +104,13 @@ fn main() {
             let port = spawn_embedded_api(setup_token);
 
             let open_i = MenuItem::with_id(app, "open", "Open Plume Control Center", true, None::<&str>)?;
+            let web_i = MenuItem::with_id(
+                app,
+                "open_web",
+                format!("Open Web UI (http://127.0.0.1:{port})"),
+                true,
+                None::<&str>,
+            )?;
             let api_i = MenuItem::with_id(
                 app,
                 "api_info",
@@ -112,7 +119,7 @@ fn main() {
                 None::<&str>,
             )?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit Plume", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_i, &api_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&open_i, &web_i, &api_i, &quit_i])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -121,12 +128,19 @@ fn main() {
                 tray_builder = tray_builder.icon(icon.clone());
             }
             let _tray = tray_builder
-                .on_menu_event(|app, event| match event.id.as_ref() {
+                .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
                             let _ = win.set_focus();
                         }
+                    }
+                    "open_web" => {
+                        let url = format!("http://127.0.0.1:{port}/");
+                        #[cfg(target_os = "macos")]
+                        let _ = std::process::Command::new("open").arg(&url).spawn();
+                        #[cfg(target_os = "linux")]
+                        let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -140,6 +154,17 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Plume desktop app");
+        .build(tauri::generate_context!())
+        .expect("error while building Plume desktop app")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if let Some(win) = app_handle.get_webview_window("main") {
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }

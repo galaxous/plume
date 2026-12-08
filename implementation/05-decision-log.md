@@ -2414,3 +2414,48 @@ This file records technical decisions taken across phases.
   - Port 80/443/53 daemons require root signals, which previously broke non-interactive GUI/API operations; meanwhile ~3,100 subprocess forks per CLI invocation caused 11–14s startup latency.
 - Impact:
   - Non-interactive passwordless web/DNS reloads work across CLI, Desktop, and Local API after one-time trust setup; CLI latency dropped by 10.5x–23.1x (`mode current` ~511ms, `services status` ~1.32s).
+
+## 2026-12-08 - D-166 - Polyglot Reverse Proxy (`--upstream`) Across CLI, API & Desktop UI
+
+- Status: accepted
+- Decision:
+  - Added `--upstream=<http(s)://host:port>` and `--clear-upstream` to `site add` and `site update`, making `--path` optional when `--upstream` is supplied.
+  - Updated `plume_sites_render_config_to_file` (`lib/common/sites.sh`) to emit WebSocket-capable `proxy_pass` blocks for Nginx and `reverse_proxy` blocks for Caddy when `upstream` is configured, omitting PHP-FPM handlers.
+  - Added `upstream` and `clear_upstream` fields with strict URL character validation to `routes.rs` and `SitesView.tsx`.
+- Rationale:
+  - Completes Plume's polyglot local domain proxy workflow alongside PHP/Laravel.
+- Impact:
+  - Node, Rust, Go, Java, .NET, and Python services can now be placed behind local `.test` domains and HTTPS via CLI, API, or Desktop UI.
+
+## 2026-12-08 - D-167 - Desktop Dock Reopen, Tray Web UI Action & `plumectl gui` / `open` Command
+
+- Status: accepted
+- Decision:
+  - Updated `desktop/crates/plume-app/src/main.rs` to handle macOS `RunEvent::Reopen` (re-showing and focusing the hidden window from Dock clicks) and added an `"open_web"` System Tray item opening `http://127.0.0.1:<port>/` in the OS browser.
+  - Added `lib/commands/gui.sh` (`plumectl gui` / `plumectl open`) with `--web`, `--port`, `--dry-run`, and `--json` support, wired into `lib/bootstrap.sh` fast-skip and `lib/commands/help.sh`.
+- Rationale:
+  - Users closing the desktop window to the menu bar tray naturally click the macOS Dock icon or run a terminal command (`plumectl open`) to bring the Control Center or Web UI back cleanly.
+- Impact:
+  - `desktop/crates/plume-app/src/main.rs`, `lib/commands/gui.sh`, `lib/bootstrap.sh`, `lib/commands/help.sh`, `docs/commands/gui.md`, `docs/.vitepress/config.mjs`, `tests/phase36_gui_command_smoke.sh`.
+
+## 2026-12-08 - D-168 - Interactive PHP Version & Extension Management via Local API & Runtimes UI
+
+- Status: accepted
+- Decision:
+  - Switched `GET /api/v1/php` to emit structured JSON (`plumectl --json php list`) and added `POST /api/v1/php/install` (`admin`), `GET /api/v1/php/ext` (`read`), and `POST /api/v1/php/ext/sync` (`admin`) with strict `X.Y` version validation in `desktop/crates/plume-api/src/routes.rs`.
+  - Added typed client methods in `desktop/ui/src/lib/api.ts` and built an interactive **PHP Sürümleri & Eklentiler** panel in `desktop/ui/src/components/RuntimesView.tsx` for one-click default switching, PHP version install, extension resolution, and extension syncing.
+- Rationale:
+  - Closes the remaining interactive gap in `RuntimesView.tsx` so PHP version matrix and extension management work directly from Desktop/Web UI without dropping to CLI.
+- Impact:
+  - `desktop/crates/plume-api/src/routes.rs`, `desktop/ui/src/lib/api.ts`, `desktop/ui/src/components/RuntimesView.tsx`, `desktop/ui/src/App.tsx`, `docs/contracts/local-api-contract.md`.
+
+## 2026-12-08 - D-169 - Desktop CI Gate (`desktop-ci`) & Man Page Parity (`plumectl.1`)
+
+- Status: accepted
+- Decision:
+  - Added a `desktop-ci` job to `.github/workflows/smoke-tests.yml` running `cargo test --manifest-path desktop/Cargo.toml -p plume-api` and `npm --prefix desktop/ui ci && npm --prefix desktop/ui run build` on `ubuntu-latest`.
+  - Updated `packaging/man/plumectl.1` to document `api`, `gui`/`open`, `trust`/`untrust`, and polyglot `site --upstream` reverse proxy support.
+- Rationale:
+  - Ensures Rust API tests and React UI TypeScript/Vite builds cannot regress unnoticed in PRs or on `main`, and keeps OS package man pages aligned with the full CLI surface.
+- Impact:
+  - `.github/workflows/smoke-tests.yml`, `packaging/man/plumectl.1`, `docs/.vitepress/config.mjs`.
