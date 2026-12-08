@@ -91,6 +91,12 @@ fn main() {
     let setup_token = session_token.clone();
 
     tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .on_page_load(move |window, _payload| {
             let _ = window.eval(&inject_script);
         })
