@@ -1,28 +1,42 @@
 # Install
 
-Short path for users. Full maintainer + distro checklist: [operations/install](/operations/install).
+Short path for users. Full maintainer and distro checklist: [operations/install](/operations/install).
 
-## macOS (Homebrew)
+## One-Command Installer (macOS & Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/galaxous/plume/main/packaging/install.sh | bash
+```
+
+## macOS (Signed `.dmg` or Homebrew)
+
+Download `Plume_<version>_universal.dmg` from [GitHub Releases](https://github.com/galaxous/plume/releases) and drag **Plume.app** to `/Applications`. On first launch, Plume automatically links the `plumectl` and `plume` CLI shims and starts the Control Center + Local Web UI (`http://127.0.0.1:4177/`).
+
+Or install via Homebrew:
 
 ```bash
 brew tap galaxous/plume https://github.com/galaxous/plume
-brew install plumectl
+brew install plumectl             # CLI formula
+brew install --cask plume         # Signed Plume.app + plumectl/plume CLI
 plumectl version
 ```
 
-## Linux
+## Linux (`.deb` / `.rpm` or Installer Script)
+
+Download `.deb` or `.rpm` packages from [GitHub Releases](https://github.com/galaxous/plume/releases), or install user-locally (no sudo):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/galaxous/plume/main/packaging/linux/install.sh | \
-  sudo env PLUME_REF=v0.3.0 PREFIX=/usr/local bash
+  env PREFIX="$HOME/.local" bash
 plumectl version
 ```
 
-User-local (no sudo):
+Or system-wide with `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/galaxous/plume/main/packaging/linux/install.sh | \
-  env PLUME_REF=v0.3.0 PREFIX="$HOME/.local" bash
+  sudo env PREFIX=/usr/local bash
+plumectl version
 ```
 
 ## Composer (any OS)
@@ -33,7 +47,7 @@ composer global require galaxous/laravel-plume
 plumectl version
 ```
 
-## Development clone
+## Development Clone
 
 ```bash
 git clone https://github.com/galaxous/plume.git
@@ -41,6 +55,6 @@ cd plume
 make install
 ```
 
-## After install
+## After Install
 
-Continue with [Getting started](./getting-started.md) → [First-run](./first-run.md).
+Continue with [Getting started](./getting-started.md) → [First-run onboarding](./first-run.md) → [Desktop App & Local API](/operations/desktop-and-local-api).

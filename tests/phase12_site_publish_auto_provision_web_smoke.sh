@@ -75,6 +75,7 @@ BASE_ENV=(
 )
 
 env "${BASE_ENV[@]}" ./plume.sh mode use native --force --yes >/dev/null
+env "${BASE_ENV[@]}" ./plume.sh env set "PLUME_NGINX_INCLUDE_DIR=${NGINX_SERVERS}" >/dev/null
 site_id="$(env "${BASE_ENV[@]}" ./plume.sh site add --path="${TMP_ROOT}/project" --domain=auto.test --server=nginx --publish 2>/dev/null | tail -n 1)"
 
 if [[ -z "${site_id}" ]]; then
