@@ -54,12 +54,18 @@ fn spawn_embedded_api(session_token: String) -> u16 {
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("plumectl"));
 
+    let ui_dist_dir = std::env::var("PLUME_UI_DIST_DIR")
+        .ok()
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir());
+
     let state = Arc::new(AppState {
         plumectl_bin,
         state_db_path,
         state_dir: explicit_state_dir,
         version: env!("CARGO_PKG_VERSION").to_string(),
         internal_token: Some(session_token),
+        ui_dist_dir,
     });
 
     tauri::async_runtime::spawn(async move {

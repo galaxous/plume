@@ -70,6 +70,10 @@ if [[ -f "${DESKTOP_RELEASE_BIN}" ]]; then
   HAS_DESKTOP_BIN="true"
   echo "    Embedded native Tauri Desktop binary: ${DESKTOP_RELEASE_BIN}"
 fi
+if [[ -d "${ROOT_DIR}/desktop/ui/dist" ]]; then
+  cp -R "${ROOT_DIR}/desktop/ui/dist" "${APP_BUNDLE}/Contents/Resources/plume/ui-dist"
+  echo "    Embedded Web UI static bundle: desktop/ui/dist"
+fi
 
 # Generate shell completions + copy man page
 bash "${ROOT_DIR}/bin/plumectl" completion bash > "${APP_BUNDLE}/Contents/Resources/completions/plumectl.bash"
@@ -97,6 +101,9 @@ if [[ ! -f "/etc/sudoers.d/plume" ]]; then
 fi
 if [[ -x "${MACOS_DIR}/../Resources/plume/bin/plume-app" ]]; then
   export PLUME_CLI_BIN="${CLI}"
+  if [[ -d "${MACOS_DIR}/../Resources/plume/ui-dist" ]]; then
+    export PLUME_UI_DIST_DIR="${MACOS_DIR}/../Resources/plume/ui-dist"
+  fi
   exec "${MACOS_DIR}/../Resources/plume/bin/plume-app"
 fi
 if command -v osascript >/dev/null 2>&1; then

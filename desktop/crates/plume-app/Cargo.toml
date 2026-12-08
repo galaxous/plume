@@ -8,6 +8,10 @@ description = "Plume Native macOS & Linux Desktop Control Center (Tauri v2 + Sys
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 plume-api = { path = "../plume-api" }

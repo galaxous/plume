@@ -20,6 +20,7 @@ pub struct AppState {
     pub state_dir: Option<PathBuf>,
     pub version: String,
     pub internal_token: Option<String>,
+    pub ui_dist_dir: Option<PathBuf>,
 }
 
 fn extract_and_authorize(
@@ -1754,6 +1755,55 @@ async fn restore_backup(
     exec_json_or_text(&state, args).await.into_response()
 }
 
+async fn serve_ui_asset(
+    State(state): State<Arc<AppState>>,
+    uri: axum::http::Uri,
+) -> impl IntoResponse {
+    let Some(ref dist_dir) = state.ui_dist_dir else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "error": "ui_bundle_not_configured"})),
+        )
+            .into_response();
+    };
+    let req_path = uri.path().trim_start_matches('/');
+    if req_path.starts_with("api/") || req_path.contains("..") {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "error": "not_found"})),
+        )
+            .into_response();
+    }
+    let candidate = if req_path.is_empty() {
+        dist_dir.join("index.html")
+    } else {
+        let p = dist_dir.join(req_path);
+        if p.is_file() {
+            p
+        } else {
+            dist_dir.join("index.html")
+        }
+    };
+    let Ok(bytes) = std::fs::read(&candidate) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "error": "ui_asset_missing"})),
+        )
+            .into_response();
+    };
+    let mime = match candidate.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "ico" => "image/x-icon",
+        "json" => "application/json",
+        _ => "application/octet-stream",
+    };
+    ([(axum::http::header::CONTENT_TYPE, mime)], bytes).into_response()
+}
+
 pub fn build_router(state: Arc<AppState>) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -1809,6 +1859,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/tokens", get(list_tokens).post(create_token))
         .route("/api/v1/tokens/:ref", axum::routing::delete(revoke_token))
+        .fallback(get(serve_ui_asset))
         .layer(cors)
         .with_state(state)
 }

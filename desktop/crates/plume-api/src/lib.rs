@@ -61,6 +61,7 @@ mod tests {
             state_dir: Some(tmp.path().to_path_buf()),
             version: "0.4.2-test".into(),
             internal_token: None,
+            ui_dist_dir: None,
         });
         (state, db_path)
     }
