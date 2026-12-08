@@ -88,7 +88,7 @@ Full guide: [docs/operations/desktop-and-local-api.md](docs/operations/desktop-a
 
 ## Documentation & Tests
 
-- **Docs site (VitePress):** [galaxous.github.io/plume](https://galaxous.github.io/plume/) (`cd docs && npm run docs:dev`)
+- **Docs site (VitePress):** [galaxous.github.io/plume](https://galaxous.github.io/plume/) · [Türkçe](https://galaxous.github.io/plume/tr/) (`cd docs && npm run docs:dev`)
 - **Commands:** [docs/commands/](docs/commands/) · **Operations:** [docs/operations/](docs/operations/) · **Contracts:** [docs/contracts/](docs/contracts/)
 - **Smoke suite:**
   ```bash
