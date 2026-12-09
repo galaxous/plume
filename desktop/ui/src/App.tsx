@@ -97,8 +97,16 @@ const NAV_FOOTER: { id: SectionId; label: string; icon: typeof Stethoscope }[] =
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
+const ALL_SECTIONS: SectionId[] = [...NAV_MAIN, ...NAV_FOOTER].map((n) => n.id);
+
+function sectionFromHash(): SectionId {
+  if (typeof window === "undefined") return "dashboard";
+  const raw = window.location.hash.replace(/^#\/?/, "").trim() as SectionId;
+  return ALL_SECTIONS.includes(raw) ? raw : "dashboard";
+}
+
 export function App() {
-  const [section, setSection] = useState<SectionId>("dashboard");
+  const [section, setSection] = useState<SectionId>(sectionFromHash);
   const [dark, setDark] = useState(true);
   const [services, setServices] = useState<ServiceItem[]>(DEMO_SERVICES);
   const [sites, setSites] = useState<SiteItem[]>(DEMO_SITES);
@@ -177,12 +185,48 @@ export function App() {
     const onDesktopReady = () => {
       refresh();
     };
+    const onFocus = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+    const onHashChange = () => {
+      const next = sectionFromHash();
+      setSection(next);
+      refresh();
+    };
+    const pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    }, 10000);
     window.addEventListener("plume-desktop-ready", onDesktopReady);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("hashchange", onHashChange);
     return () => {
       clearTimeout(bootTimer);
+      clearInterval(pollTimer);
       window.removeEventListener("plume-desktop-ready", onDesktopReady);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("hashchange", onHashChange);
     };
   }, [refresh]);
+
+  const navigate = useCallback(
+    (id: SectionId) => {
+      setSection(id);
+      if (typeof window !== "undefined") {
+        const targetHash = `#/${id}`;
+        if (window.location.hash !== targetHash) {
+          window.location.hash = targetHash;
+        }
+      }
+      refresh();
+    },
+    [refresh]
+  );
 
   const saveConnection = () => {
     setApiConfig(urlInput, tokenInput);
@@ -226,7 +270,7 @@ export function App() {
               return (
                 <button
                   key={id}
-                  onClick={() => setSection(id)}
+                  onClick={() => navigate(id)}
                   className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                     active
                       ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800 dark:text-white"
@@ -252,7 +296,7 @@ export function App() {
           {NAV_FOOTER.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setSection(id)}
+              onClick={() => navigate(id)}
               className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 section === id
                   ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800 dark:text-white"

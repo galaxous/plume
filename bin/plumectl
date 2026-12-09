@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Ensure standard Homebrew/local tool dirs are appended to PATH when launched
+# from GUI/launchd/daemon environments (preserves caller PATH precedence for tests).
+for _p in /opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin /usr/local/sbin; do
+  if [[ -d "${_p}" && ":${PATH:-}:" != *":${_p}:"* ]]; then
+    PATH="${PATH:+${PATH}:}${_p}"
+  fi
+done
+export PATH
+unset _p
+
 # Resolve symlinks so `make install` (/usr/local/bin/plumectl -> repo/bin/plumectl) finds lib/.
 plume_resolve_script_path() {
   local source="${BASH_SOURCE[0]}"

@@ -35,6 +35,7 @@ AI/agent working rules for this project:
 - Product: Plume; official CLI: `plumectl`; local wrapper: `./plume.sh`.
 - GitHub: [galaxous/plume](https://github.com/galaxous/plume) (local folder name may be e.g. `larasite`).
 - User state: `~/.config/plume` — NEVER use it in smoke/tests (hermetic `HOME` / `PLUME_STATE_DIR`).
+- Upgrades & local Desktop launches: NEVER wipe `~/.config/plume` on upgrade (snapshot first, preserve `sites/`, `.env`, `services.yml`, certs, credentials). Before launching a rebuilt `plume-app`, stop any existing `plume-app`/`plume-apid` holding port `4177` to avoid silent `session_token` mismatches that hide registered sites in the UI.
 
 7. Configuration layers
 - Stack manifest: `~/.config/plume/services.yml` (D-103/D-104) — see [docs/operations/services-manifest.md](docs/operations/services-manifest.md).

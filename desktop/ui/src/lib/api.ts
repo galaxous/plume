@@ -45,6 +45,8 @@ export interface SiteItem {
   cert?: string;
   cert_id?: string;
   horizon?: boolean;
+  reverb?: boolean;
+  reverb_port?: string;
   path_exists?: boolean;
   status?: string;
   domains?: string;
@@ -68,6 +70,9 @@ export interface SiteConfigData {
   vhost_path: string;
   vhost_exists: boolean;
   vhost_raw: string;
+  reverb_ini_path?: string;
+  reverb_ini_exists?: boolean;
+  reverb_ini_raw?: string;
 }
 
 export interface GlobalConfigData {
@@ -229,6 +234,8 @@ export const plumeApi = {
     php?: string;
     upstream?: string;
     horizon?: boolean;
+  reverb?: boolean;
+  reverb_port?: string;
     publish?: boolean;
     reload?: boolean;
   }) => apiFetch<{ ok: boolean; stdout?: string }>("/api/v1/sites", { method: "POST", body: JSON.stringify(payload) }),
@@ -242,6 +249,8 @@ export const plumeApi = {
       upstream?: string;
       clear_upstream?: boolean;
       horizon?: boolean;
+  reverb?: boolean;
+  reverb_port?: string;
       cert_id?: string;
       clear_cert?: boolean;
       publish?: boolean;

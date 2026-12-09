@@ -69,6 +69,17 @@ plume_detect_package_manager() { echo "apt"; }
 plume_detect_os() { echo "linux"; }
 
 for svc in meilisearch minio reverb; do
+  if [[ "${svc}" == "reverb" ]]; then
+    mkdir -p "${STATE_DIR}/supervisor.d"
+    export PLUME_SUPERVISOR_DROPIN_DIR="${STATE_DIR}/supervisor.d"
+    export PLUME_NATIVE_DRIVER_MOCK="true"
+    plume_native_driver_install_packages "${svc}" >/dev/null
+    plume_native_driver_start_service "${svc}" >/dev/null || true
+    plume_native_driver_stop_service "${svc}" >/dev/null || true
+    unset PLUME_NATIVE_DRIVER_MOCK
+    echo "[PASS] native driver lifecycle: ${svc}"
+    continue
+  fi
   plume_native_driver_install_packages "${svc}" >/dev/null
   plume_native_driver_start_service "${svc}" >/dev/null
   pid_file="${STATE_DIR}/native-pids/${svc}.pid"

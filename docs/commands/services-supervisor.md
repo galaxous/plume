@@ -31,7 +31,7 @@ Diagnose and logs: `plumectl doctor supervisor`, `plumectl services logs horizon
 
 ### `program add`
 
-- `--template=generic|horizon`
+- `--template=generic|horizon|reverb`
 - `--name=plume-worker` — program name (`[program:name]`)
 - `--non-interactive`: use template defaults (smoke/CI)
 

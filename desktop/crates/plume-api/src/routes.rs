@@ -471,6 +471,8 @@ struct CreateSitePayload {
     php: Option<String>,
     upstream: Option<String>,
     horizon: Option<bool>,
+    reverb: Option<bool>,
+    reverb_port: Option<String>,
     publish: Option<bool>,
     reload: Option<bool>,
 }
@@ -539,6 +541,12 @@ async fn create_site(
     if body.horizon.unwrap_or(false) {
         args.push("--horizon".into());
     }
+    if body.reverb.unwrap_or(false) {
+        args.push("--reverb".into());
+    }
+    if let Some(rp) = body.reverb_port.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push(format!("--reverb-port={}", rp.trim()));
+    }
     if body.publish.unwrap_or(true) {
         args.push("--publish".into());
     }
@@ -577,6 +585,8 @@ struct UpdateSitePayload {
     upstream: Option<String>,
     clear_upstream: Option<bool>,
     horizon: Option<bool>,
+    reverb: Option<bool>,
+    reverb_port: Option<String>,
     cert_id: Option<String>,
     clear_cert: Option<bool>,
     publish: Option<bool>,
@@ -643,6 +653,12 @@ async fn update_site(
     if let Some(h) = body.horizon {
         args.push(if h { "--horizon".into() } else { "--no-horizon".into() });
     }
+    if let Some(r) = body.reverb {
+        args.push(if r { "--reverb".into() } else { "--no-reverb".into() });
+    }
+    if let Some(rp) = body.reverb_port.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push(format!("--reverb-port={}", rp.trim()));
+    }
     if body.clear_cert.unwrap_or(false) {
         args.push("--clear-cert".into());
     } else if let Some(cert_id) = body.cert_id {
@@ -656,7 +672,19 @@ async fn update_site(
     if body.reload.unwrap_or(true) {
         args.push("--reload".into());
     }
-    exec_json_or_text(&state, args).await.into_response()
+    let reverb_action = body.reverb;
+    let resp = exec_json_or_text(&state, args).await.into_response();
+    if resp.status().is_success() {
+        if let Some(enabled) = reverb_action {
+            let sub = if enabled { "up" } else { "down" };
+            let _ = exec_json_or_text(
+                &state,
+                vec!["services".into(), sub.into(), "reverb".into(), "--mode=native".into()],
+            )
+            .await;
+        }
+    }
+    resp
 }
 
 async fn publish_site(
@@ -1582,6 +1610,19 @@ async fn get_site_config(
     let chosen_vhost = active_vhost.clone().unwrap_or_else(|| state_vhost.clone());
     let vhost_raw = std::fs::read_to_string(&chosen_vhost).unwrap_or_default();
 
+    let reverb_candidates = [
+        PathBuf::from(format!("/opt/homebrew/etc/supervisor.d/plume-reverb-{id}.ini")),
+        PathBuf::from(format!("/usr/local/etc/supervisor.d/plume-reverb-{id}.ini")),
+        PathBuf::from(format!("/etc/supervisor/conf.d/plume-reverb-{id}.conf")),
+        PathBuf::from(format!("/etc/supervisord.d/plume-reverb-{id}.ini")),
+    ];
+    let reverb_ini_path = reverb_candidates
+        .iter()
+        .find(|p| p.is_file())
+        .cloned()
+        .unwrap_or_else(|| reverb_candidates[0].clone());
+    let reverb_ini_raw = std::fs::read_to_string(&reverb_ini_path).unwrap_or_default();
+
     (
         StatusCode::OK,
         Json(json!({
@@ -1599,7 +1640,10 @@ async fn get_site_config(
                 "plume_yml_raw": plume_yml_raw,
                 "vhost_path": chosen_vhost,
                 "vhost_exists": chosen_vhost.is_file(),
-                "vhost_raw": vhost_raw
+                "vhost_raw": vhost_raw,
+                "reverb_ini_path": reverb_ini_path,
+                "reverb_ini_exists": reverb_ini_path.is_file(),
+                "reverb_ini_raw": reverb_ini_raw
             }
         })),
     )
@@ -1956,6 +2000,19 @@ async fn serve_ui_asset(
         "json" => "application/json",
         _ => "application/octet-stream",
     };
+    if mime == "text/html; charset=utf-8" {
+        if let Some(ref tok) = state.internal_token {
+            if let Ok(html) = String::from_utf8(bytes.clone()) {
+                let inject = format!(
+                    "<head><script>window.__PLUME_DESKTOP__={{baseUrl:window.location.origin,token:\"{}\"}};</script>",
+                    tok
+                );
+                let patched = html.replacen("<head>", &inject, 1);
+                return ([(axum::http::header::CONTENT_TYPE, mime)], patched.into_bytes())
+                    .into_response();
+            }
+        }
+    }
     ([(axum::http::header::CONTENT_TYPE, mime)], bytes).into_response()
 }
 

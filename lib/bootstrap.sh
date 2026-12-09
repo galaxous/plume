@@ -49,6 +49,8 @@ source "${ROOT_DIR}/lib/services/native_pgadmin.sh"
 source "${ROOT_DIR}/lib/services/native_supervisor.sh"
 # shellcheck source=services/native_horizon.sh
 source "${ROOT_DIR}/lib/services/native_horizon.sh"
+# shellcheck source=services/native_reverb.sh
+source "${ROOT_DIR}/lib/services/native_reverb.sh"
 # shellcheck source=services/native_db_hosts.sh
 source "${ROOT_DIR}/lib/services/native_db_hosts.sh"
 # shellcheck source=services/registry.sh

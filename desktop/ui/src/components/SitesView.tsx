@@ -71,16 +71,20 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
   const [addServer, setAddServer] = useState<"nginx" | "caddy" | "apache2">("nginx");
   const [addPhp, setAddPhp] = useState("8.3");
   const [addHorizon, setAddHorizon] = useState(false);
+  const [addReverb, setAddReverb] = useState(false);
+  const [addReverbPort, setAddReverbPort] = useState("8080");
   const [addSubmitting, setAddSubmitting] = useState(false);
 
   // Inspector Drawer state (3-Tab Full Project Center)
   const [selected, setSelected] = useState<SiteItem | null>(null);
-  const [drawerTab, setDrawerTab] = useState<"general" | "env" | "vhost">("general");
+  const [drawerTab, setDrawerTab] = useState<"general" | "env" | "vhost" | "reverb">("general");
   const [editDomain, setEditDomain] = useState("");
   const [editPath, setEditPath] = useState("");
   const [editServer, setEditServer] = useState<"nginx" | "caddy" | "apache2">("nginx");
   const [editPhp, setEditPhp] = useState("default");
   const [editHorizon, setEditHorizon] = useState(false);
+  const [editReverb, setEditReverb] = useState(false);
+  const [editReverbPort, setEditReverbPort] = useState("8080");
   const [editRuntimeType, setEditRuntimeType] = useState<"php" | "proxy" | "static">("php");
   const [editUpstream, setEditUpstream] = useState("http://127.0.0.1:3000");
   const [drawerBusy, setDrawerBusy] = useState<string | null>(null);
@@ -111,7 +115,7 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
         setEnvRawDraft(res.data.project_env_raw || "");
         setPlumeYmlDraft(
           res.data.plume_yml_raw ||
-            `mode: native\nphp_version: "${editPhp === "default" ? "8.3" : editPhp}"\ntype: laravel\n`
+          `mode: native\nphp_version: "${editPhp === "default" ? "8.3" : editPhp}"\ntype: laravel\n`
         );
         setVhostDraft(res.data.vhost_raw || "");
         const map: Record<string, string> = {};
@@ -136,6 +140,8 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
     setEditServer((site.server as "nginx" | "caddy" | "apache2") || "nginx");
     setEditPhp(sitePhpVersion(site));
     setEditHorizon(Boolean(site.horizon));
+    setEditReverb(Boolean(site.reverb));
+    setEditReverbPort(site.reverb_port || "8080");
     setEditRuntimeType(site.runtimeType || (site.upstream ? "proxy" : "php"));
     setEditUpstream(site.upstream || "http://127.0.0.1:3000");
     setSiteCfg(null);
@@ -176,6 +182,8 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
         php: addPreset === "php" ? addPhp : undefined,
         upstream: isProxy ? addUpstream.trim() : undefined,
         horizon: addPreset === "php" ? addHorizon : false,
+        reverb: addPreset === "php" ? addReverb : false,
+        reverb_port: addPreset === "php" && addReverb ? addReverbPort.trim() || "8080" : undefined,
         publish: true,
         reload: true,
       });
@@ -204,6 +212,8 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
         upstream: editRuntimeType === "proxy" ? editUpstream.trim() : undefined,
         clear_upstream: editRuntimeType !== "proxy",
         horizon: editRuntimeType === "php" ? editHorizon : false,
+        reverb: editRuntimeType === "php" ? editReverb : false,
+        reverb_port: editRuntimeType === "php" && editReverb ? editReverbPort.trim() || "8080" : undefined,
         publish: true,
         reload: true,
       });
@@ -377,11 +387,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
           <button
             key={pill.id}
             onClick={() => setFilter(pill.id)}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-              filter === pill.id
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                : "bg-zinc-200/60 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            }`}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition ${filter === pill.id
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+              : "bg-zinc-200/60 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              }`}
           >
             {pill.label}
           </button>
@@ -390,11 +399,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
 
       {toast && (
         <div
-          className={`rounded-lg border px-3.5 py-2 text-xs ${
-            toast.kind === "ok"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-          }`}
+          className={`rounded-lg border px-3.5 py-2 text-xs ${toast.kind === "ok"
+            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+            : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+            }`}
         >
           {toast.text}
         </div>
@@ -414,13 +422,12 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
             <div
               key={site.id}
               onClick={() => openInspector(site, "general")}
-              className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-4 backdrop-blur-xl transition ${
-                isSelected
-                  ? "border-emerald-500 bg-emerald-500/5 ring-1 ring-emerald-500/30"
-                  : stale
+              className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-4 backdrop-blur-xl transition ${isSelected
+                ? "border-emerald-500 bg-emerald-500/5 ring-1 ring-emerald-500/30"
+                : stale
                   ? "border-amber-500/30 bg-white/50 opacity-75 dark:bg-zinc-900/40"
                   : "border-zinc-200/80 bg-white/75 hover:border-zinc-300 dark:border-zinc-800/80 dark:bg-zinc-900/60 dark:hover:border-zinc-700"
-              }`}
+                }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -459,6 +466,11 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                   {site.horizon && (
                     <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-300">
                       Horizon
+                    </span>
+                  )}
+                  {site.reverb && (
+                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-600 dark:text-amber-300">
+                      Reverb :{site.reverb_port || "8080"}
                     </span>
                   )}
                   {stale && (
@@ -548,33 +560,39 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
               <div className="mt-3 flex items-center gap-1.5">
                 <button
                   onClick={() => setDrawerTab("general")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    drawerTab === "general"
-                      ? "bg-emerald-500 text-white"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${drawerTab === "general"
+                    ? "bg-emerald-500 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                    }`}
                 >
                   <SlidersHorizontal className="h-3 w-3" /> Genel & Runtime
                 </button>
                 <button
                   onClick={() => setDrawerTab("env")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    drawerTab === "env"
-                      ? "bg-emerald-500 text-white"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${drawerTab === "env"
+                    ? "bg-emerald-500 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                    }`}
                 >
                   <FileSliders className="h-3 w-3" /> Proje .env & plume.yml
                 </button>
                 <button
                   onClick={() => setDrawerTab("vhost")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    drawerTab === "vhost"
-                      ? "bg-emerald-500 text-white"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${drawerTab === "vhost"
+                    ? "bg-emerald-500 text-white"
+                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                    }`}
                 >
                   <FileCode2 className="h-3 w-3" /> Nginx Vhost
+                </button>
+                <button
+                  onClick={() => setDrawerTab("reverb")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${drawerTab === "reverb"
+                    ? "bg-amber-500 text-zinc-950"
+                    : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    }`}
+                >
+                  <FileCode2 className="h-3 w-3" /> Reverb .ini
                 </button>
               </div>
             </div>
@@ -593,11 +611,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                           key={t}
                           type="button"
                           onClick={() => setEditRuntimeType(t)}
-                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                            editRuntimeType === t
-                              ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                          }`}
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${editRuntimeType === t
+                            ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                            }`}
                         >
                           {t === "php" ? "PHP / Laravel" : t === "proxy" ? "Reverse Proxy" : "Static"}
                         </button>
@@ -693,17 +710,16 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                         type="button"
                         disabled={drawerBusy !== null}
                         onClick={handleToggleSsl}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${
-                          siteHasHttps(selected)
-                            ? "border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                            : "bg-emerald-500 text-white hover:bg-emerald-600"
-                        }`}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:opacity-50 ${siteHasHttps(selected)
+                          ? "border border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                          : "bg-emerald-500 text-white hover:bg-emerald-600"
+                          }`}
                       >
                         {drawerBusy === "ssl"
                           ? "İşleniyor..."
                           : siteHasHttps(selected)
-                          ? "Kapat"
-                          : "HTTPS Aç"}
+                            ? "Kapat"
+                            : "HTTPS Aç"}
                       </button>
                     </div>
 
@@ -720,16 +736,48 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                           role="switch"
                           aria-checked={editHorizon}
                           onClick={() => setEditHorizon((v) => !v)}
-                          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                            editHorizon ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
-                          }`}
+                          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${editHorizon ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
+                            }`}
                         >
                           <span
-                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                              editHorizon ? "translate-x-[18px]" : "translate-x-[3px]"
-                            }`}
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${editHorizon ? "translate-x-[18px]" : "translate-x-[3px]"
+                              }`}
                           />
                         </button>
+                      </div>
+                    )}
+                    {editRuntimeType === "php" && (
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+                        <div>
+                          <div className="text-xs font-medium">Laravel Reverb (WebSocket)</div>
+                          <div className="text-[11px] text-zinc-500">
+                            Supervisor .ini + Nginx /app proxy
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {editReverb && (
+                            <input
+                              type="text"
+                              value={editReverbPort}
+                              onChange={(e) => setEditReverbPort(e.target.value)}
+                              placeholder="8080"
+                              className="w-16 rounded border border-zinc-300 bg-white px-2 py-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={editReverb}
+                            onClick={() => setEditReverb((v) => !v)}
+                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${editReverb ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
+                              }`}
+                          >
+                            <span
+                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${editReverb ? "translate-x-[18px]" : "translate-x-[3px]"
+                                }`}
+                            />
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -784,11 +832,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                         <button
                           key={m.id}
                           onClick={() => setEnvMode(m.id)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                            envMode === m.id
-                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                              : "bg-zinc-200/60 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                          }`}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${envMode === m.id
+                            ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                            : "bg-zinc-200/60 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                            }`}
                         >
                           {m.label}
                         </button>
@@ -894,6 +941,45 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                 </div>
               </>
             )}
+            {drawerTab === "reverb" && (
+              <div className="flex flex-1 flex-col overflow-hidden">
+                <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-2.5 text-[11px] dark:border-zinc-800">
+                  <span className="truncate font-mono text-zinc-500">
+                    {siteCfg?.reverb_ini_path || `/opt/homebrew/etc/supervisor.d/plume-reverb-${selected.id}.ini`}
+                  </span>
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${siteCfg?.reverb_ini_exists ? "bg-emerald-500/15 text-emerald-500" : "bg-zinc-500/15 text-zinc-400"}`}>
+                    {siteCfg?.reverb_ini_exists ? "Aktif .ini" : "Henüz oluşturulmadı"}
+                  </span>
+                </div>
+                <div className="flex-1 overflow-y-auto p-5">
+                  <pre className="min-h-[220px] whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-200">
+                    {siteCfg?.reverb_ini_raw || "# Reverb henüz bu site için Supervisor altında oluşturulmadı.\n# Genel & Runtime sekmesinden Reverb'ü açıp kaydedin veya aşağıdan başlatın."}
+                  </pre>
+                </div>
+                <div className="flex items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50/80 px-5 py-3.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                  <button
+                    type="button"
+                    disabled={drawerBusy !== null}
+                    onClick={async () => {
+                      setDrawerBusy("reverb-ini");
+                      try {
+                        await plumeApi.serviceAction("reverb", "up");
+                        const res = await plumeApi.getSiteConfig(selected.id);
+                        if (res.data) setSiteCfg(res.data);
+                        notify("ok", "Reverb Supervisor .ini güncellendi ve başlatıldı");
+                      } catch (e) {
+                        notify("err", e instanceof Error ? e.message : String(e));
+                      } finally {
+                        setDrawerBusy(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-amber-400 disabled:opacity-50"
+                  >
+                    Supervisor .ini Oluştur & Başlat
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -924,11 +1010,10 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
                       key={p.id}
                       type="button"
                       onClick={() => setAddPreset(p.id)}
-                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
-                        addPreset === p.id
-                          ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${addPreset === p.id
+                        ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                        }`}
                     >
                       <span className="font-medium">{p.label}</span>
                     </button>
@@ -1005,15 +1090,37 @@ export function SitesView({ sites, apiConnected, onRefresh }: SitesViewProps) {
               </div>
 
               {addPreset === "php" && (
-                <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={addHorizon}
-                    onChange={(e) => setAddHorizon(e.target.checked)}
-                    className="rounded border-zinc-300 accent-emerald-500"
-                  />
-                  Laravel Horizon worker'ı da etkinleştir
-                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={addHorizon}
+                      onChange={(e) => setAddHorizon(e.target.checked)}
+                      className="rounded border-zinc-300 accent-emerald-500"
+                    />
+                    Laravel Horizon worker'ı da etkinleştir
+                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={addReverb}
+                        onChange={(e) => setAddReverb(e.target.checked)}
+                        className="rounded border-zinc-300 accent-emerald-500"
+                      />
+                      Laravel Reverb (Supervisor + Nginx /app)
+                    </label>
+                    {addReverb && (
+                      <input
+                        type="text"
+                        value={addReverbPort}
+                        onChange={(e) => setAddReverbPort(e.target.value)}
+                        placeholder="8080"
+                        className="w-20 rounded border border-zinc-300 bg-white px-2 py-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                      />
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 

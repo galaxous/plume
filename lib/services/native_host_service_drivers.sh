@@ -744,32 +744,8 @@ plume_native_driver_start_service() {
   fi
 
   if [[ "${service}" == "reverb" ]]; then
-    local php_bin proj_dir rev_port pid_file log_file old_pid
-    php_bin="${PLUME_PHP_BIN:-$(command -v php || true)}"
-    if [[ -z "${php_bin}" || ! -x "${php_bin}" ]]; then
-      plume_err "php CLI not found for native reverb"
-      return 2
-    fi
-    proj_dir="${PLUME_REVERB_PROJECT_PATH:-$(pwd)}"
-    if [[ ! -f "${proj_dir}/artisan" ]]; then
-      plume_err "artisan not found in ${proj_dir}; set PLUME_REVERB_PROJECT_PATH=/path/to/laravel"
-      return 2
-    fi
-    rev_port="$(plume_native_driver_default_port reverb)"
-    pid_file="$(plume_native_pid_file reverb)"
-    log_file="$(plume_service_log_file reverb native)"
-    mkdir -p "$(dirname "${log_file}")"
-    if [[ -f "${pid_file}" ]]; then
-      old_pid="$(cat "${pid_file}" 2>/dev/null || true)"
-      if [[ -n "${old_pid}" ]] && kill -0 "${old_pid}" 2>/dev/null; then
-        plume_info "native driver: reverb already running pid=${old_pid}"
-        return 0
-      fi
-    fi
-    plume_native_detach_daemon "${pid_file}" "${log_file}" \
-      "${php_bin}" "${proj_dir}/artisan" reverb:start --host=127.0.0.1 --port="${rev_port}" || return 2
-    plume_info "native driver: started reverb on 127.0.0.1:${rev_port} pid=$(cat "${pid_file}" 2>/dev/null || echo '?')"
-    return 0
+    plume_native_reverb_start
+    return $?
   fi
 
   if [[ "${service}" == "mailpit" && "${pm}" != "brew" ]]; then
@@ -883,7 +859,11 @@ plume_native_driver_stop_service() {
   local pm os
   pm="$(plume_detect_package_manager)"
   os="$(plume_detect_os)"
-  if [[ "${service}" == "meilisearch" || "${service}" == "minio" || "${service}" == "reverb" ]]; then
+  if [[ "${service}" == "reverb" ]]; then
+    plume_native_reverb_stop
+    return 0
+  fi
+  if [[ "${service}" == "meilisearch" || "${service}" == "minio" ]]; then
     plume_native_driver_stop_npm_service "${service}"
     return 0
   fi
@@ -1065,11 +1045,7 @@ plume_native_driver_health_probe() {
       [[ -n "${mn_pid}" ]] && kill -0 "${mn_pid}" 2>/dev/null
       ;;
     reverb)
-      plume_native_driver_is_mock && return 0
-      local rv_pid_file rv_pid
-      rv_pid_file="$(plume_native_pid_file reverb)"
-      rv_pid="$(cat "${rv_pid_file}" 2>/dev/null || true)"
-      [[ -n "${rv_pid}" ]] && kill -0 "${rv_pid}" 2>/dev/null
+      plume_native_reverb_is_running
       ;;
     *)
       return 1

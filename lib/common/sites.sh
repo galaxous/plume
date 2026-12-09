@@ -246,6 +246,24 @@ plume_sites_record_horizon_enabled() {
   fi
 }
 
+plume_sites_record_reverb_enabled() {
+  local file="$1"
+  local value
+  value="$(plume_sites_record_value "${file}" reverb)"
+  if [[ "$(plume_bool "${value:-false}")" == "true" ]]; then
+    printf '%s' "true"
+  else
+    printf '%s' "false"
+  fi
+}
+
+plume_sites_record_reverb_port() {
+  local file="$1"
+  local value
+  value="$(plume_sites_record_value "${file}" reverb_port)"
+  printf '%s' "${value:-8080}"
+}
+
 plume_sites_record_php_version() {
   local file="$1"
   local value
@@ -726,6 +744,12 @@ plume_sites_write_record() {
     if [[ -n "${upstream}" ]]; then
       printf 'upstream: %s\n' "${upstream}"
     fi
+    if [[ -n "${PLUME_SITE_RECORD_REVERB:-}" ]]; then
+      printf 'reverb: %s\n' "${PLUME_SITE_RECORD_REVERB}"
+    fi
+    if [[ -n "${PLUME_SITE_RECORD_REVERB_PORT:-}" ]]; then
+      printf 'reverb_port: %s\n' "${PLUME_SITE_RECORD_REVERB_PORT}"
+    fi
     if [[ -n "${server_config}" ]]; then
       printf 'server_config: %s\n' "${server_config}"
     fi
@@ -1057,6 +1081,26 @@ fi)
     }
 }
 EOF
+  if [[ "$(plume_sites_record_reverb_enabled "$(plume_sites_file "${id}")" 2>/dev/null || true)" == "true" ]]; then
+    local _rev_port
+    _rev_port="$(grep -E '^reverb_port:' "$(plume_sites_file "${id}")" 2>/dev/null | head -1 | sed -E 's/^reverb_port:[[:space:]]*//' | tr -d '"' || true)"
+    _rev_port="${_rev_port:-8080}"
+    sed -i.bak '$d' "${temp_file}" && rm -f "${temp_file}.bak"
+    cat >> "${temp_file}" <<NG_REVERB
+    location /app {
+        proxy_pass http://127.0.0.1:${_rev_port};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 86400;
+    }
+}
+NG_REVERB
+  fi
   mv -f "${temp_file}" "${file_path}"
 }
 

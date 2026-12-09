@@ -53,6 +53,9 @@ Add options:
   --document-root=public
   --horizon                       Enable native Horizon worker for this site (supervisor program)
   --no-horizon                    Disable Horizon for this site (update only)
+  --reverb                        Enable native Reverb WebSocket server for this site (supervisor program)
+  --no-reverb                     Disable Reverb for this site (update only)
+  --reverb-port=<port>            Reverb WebSocket port for this site (default: 8080)
   --server-config=/abs/conf       Path to custom web-server config/snippet (optional)
   --publish                       Write local web-server snippet (add/update)
   --reload                        Reload web server after publish (nginx/apache2/caddy)
@@ -123,6 +126,9 @@ plume_site_parse_args() {
       --clear-cert) PLUME_SITE_CLEAR_CERT="true" ;;
       --horizon) PLUME_SITE_HORIZON="true"; PLUME_SITE_HORIZON_SET="true" ;;
       --no-horizon) PLUME_SITE_HORIZON="false"; PLUME_SITE_HORIZON_SET="true" ;;
+      --reverb) PLUME_SITE_REVERB="true"; PLUME_SITE_REVERB_SET="true" ;;
+      --no-reverb) PLUME_SITE_REVERB="false"; PLUME_SITE_REVERB_SET="true" ;;
+      --reverb-port=*) PLUME_SITE_REVERB_PORT="${arg#*=}"; PLUME_SITE_REVERB_PORT_SET="true" ;;
       --tls=false) PLUME_SITE_CLEAR_CERT="true" ;;
       --nginx-config=*)
         plume_warn "--nginx-config is deprecated; use --server-config"
@@ -557,13 +563,20 @@ cmd_site_add() {
   if [[ "${PLUME_SITE_HORIZON_SET}" == "true" ]]; then
     horizon_flag="${PLUME_SITE_HORIZON}"
   fi
+  local reverb_flag="" reverb_port_flag=""
+  if [[ "${PLUME_SITE_REVERB_SET:-false}" == "true" ]]; then
+    reverb_flag="${PLUME_SITE_REVERB}"
+  fi
+  if [[ "${PLUME_SITE_REVERB_PORT_SET:-false}" == "true" ]]; then
+    reverb_port_flag="${PLUME_SITE_REVERB_PORT}"
+  fi
 
   if [[ "${dry_run}" == "true" ]]; then
     plume_site_plan_print "add" "${site_id}" "${resolved_mode}" "${path}" "${server}" "${port}" "$(plume_site_join_domains "${domains[@]}")" "${php_version}" "${cert_id}" "${https_port}"
     return 0
   fi
 
-  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon_flag}" "${domains[@]}"; then
+  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" PLUME_SITE_RECORD_REVERB="${reverb_flag}" PLUME_SITE_RECORD_REVERB_PORT="${reverb_port_flag}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon_flag}" "${domains[@]}"; then
     return 2
   fi
 
@@ -643,6 +656,9 @@ cmd_site_update() {
   current_php_upstream="$(plume_sites_record_php_upstream "${file}")"
   current_upstream="$(plume_sites_record_upstream "${file}")"
   current_horizon="$(plume_sites_record_horizon_enabled "${file}")"
+  local current_reverb current_reverb_port
+  current_reverb="$(plume_sites_record_reverb_enabled "${file}")"
+  current_reverb_port="$(plume_sites_record_value "${file}" reverb_port 2>/dev/null || true)"
   [[ -n "${current_document_root}" ]] || current_document_root="public"
 
   local path="${current_path}"
@@ -651,6 +667,8 @@ cmd_site_update() {
   local php_upstream="${current_php_upstream}"
   local upstream="${current_upstream}"
   local horizon="${current_horizon}"
+  local reverb="${current_reverb}"
+  local reverb_port="${current_reverb_port}"
   local port="${current_port}"
   local https_port="${current_https_port}"
   local cert_id="${current_cert_id}"
@@ -717,6 +735,14 @@ cmd_site_update() {
     horizon="${PLUME_SITE_HORIZON}"
   elif [[ -z "$(plume_sites_record_value "${file}" horizon 2>/dev/null || true)" ]]; then
     horizon=""
+  fi
+  if [[ "${PLUME_SITE_REVERB_SET:-false}" == "true" ]]; then
+    reverb="${PLUME_SITE_REVERB}"
+  elif [[ -z "$(plume_sites_record_value "${file}" reverb 2>/dev/null || true)" ]]; then
+    reverb=""
+  fi
+  if [[ "${PLUME_SITE_REVERB_PORT_SET:-false}" == "true" ]]; then
+    reverb_port="${PLUME_SITE_REVERB_PORT}"
   fi
 
   if [[ "${PLUME_SITE_PORT_SET}" == "true" ]]; then
@@ -821,7 +847,7 @@ cmd_site_update() {
   rollback_record="$(mktemp)"
   cp -f "${file}" "${rollback_record}"
 
-  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon}" "${domains[@]}"; then
+  if ! PLUME_SITE_RECORD_UPSTREAM="${upstream}" PLUME_SITE_RECORD_REVERB="${reverb}" PLUME_SITE_RECORD_REVERB_PORT="${reverb_port}" plume_sites_write_record "${site_id}" "${resolved_mode}" "${path}" "${server}" "${document_root}" "${port}" "active" "${php_version}" "${server_config}" "${cert_id}" "${https_port}" "${php_upstream}" "${horizon}" "${domains[@]}"; then
     rm -f "${rollback_record}"
     return 2
   fi
@@ -1043,6 +1069,12 @@ cmd_site_list() {
         && [[ "$(plume_sites_record_horizon_enabled "${file}")" == "true" ]]; then
         horizon_enabled="true"
       fi
+      local reverb_enabled="false" reverb_port=""
+      if declare -F plume_sites_record_reverb_enabled >/dev/null 2>&1 \
+        && [[ "$(plume_sites_record_reverb_enabled "${file}")" == "true" ]]; then
+        reverb_enabled="true"
+      fi
+      reverb_port="$(plume_sites_record_value "${file}" reverb_port 2>/dev/null || true)"
       path_exists="false"
       if [[ -n "${path}" && -d "${path}" ]]; then
         path_exists="true"
@@ -1052,8 +1084,8 @@ cmd_site_list() {
       else
         printf ','
       fi
-      printf '{"id":"%s","path":"%s","path_exists":%s,"server":"%s","php_version":"%s","upstream":"%s","horizon":%s,"port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
-        "${site_id}" "${path}" "${path_exists}" "${server}" "${php_version}" "${upstream}" "${horizon_enabled}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
+      printf '{"id":"%s","path":"%s","path_exists":%s,"server":"%s","php_version":"%s","upstream":"%s","horizon":%s,"reverb":%s,"reverb_port":"%s","port":"%s","https_port":"%s","cert_id":"%s","status":"%s","first_domain":"%s"}' \
+        "${site_id}" "${path}" "${path_exists}" "${server}" "${php_version}" "${upstream}" "${horizon_enabled}" "${reverb_enabled}" "${reverb_port}" "${port}" "${https_port}" "${cert_id}" "${status}" "${first_domain}"
     done < <(plume_sites_index_ids)
     printf ']},"warnings":[],"errors":[]}\n'
     return 0

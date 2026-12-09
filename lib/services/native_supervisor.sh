@@ -430,6 +430,7 @@ plume_native_supervisor_template_path() {
   fi
   case "${template}" in
     horizon) printf '%s/templates/supervisor/program-horizon.conf.template' "${root}" ;;
+    reverb) printf '%s/templates/supervisor/program-reverb.conf.template' "${root}" ;;
     generic|*) printf '%s/templates/supervisor/program-generic.conf.template' "${root}" ;;
   esac
 }
@@ -705,6 +706,37 @@ plume_native_supervisor_horizon_defaults() {
   printf 'environment=HOME="%s"\n' "${HOME}"
 }
 
+plume_native_supervisor_reverb_defaults() {
+  local project php_bin log_file name site_id port
+  site_id="${PLUME_REVERB_SITE_ID:-__legacy__}"
+  name="$(plume_native_reverb_program_name_for_site "${site_id}")"
+  if ! declare -F plume_native_reverb_site_project_path >/dev/null 2>&1 \
+    || ! project="$(plume_native_reverb_site_project_path "${site_id}")"; then
+    return 1
+  fi
+  if ! declare -F plume_native_reverb_php_bin_for_site >/dev/null 2>&1 \
+    || ! php_bin="$(plume_native_reverb_php_bin_for_site "${site_id}")"; then
+    return 1
+  fi
+  port="$(plume_native_reverb_port_for_site "${site_id}")"
+  if [[ "${site_id}" != "__legacy__" ]]; then
+    log_file="$(plume_state_dir)/logs/services/native/reverb-${site_id}.log"
+  else
+    log_file="$(plume_service_log_file reverb native 2>/dev/null || printf '%s/logs/services/native/reverb.log' "$(plume_state_dir)")"
+  fi
+  mkdir -p "$(dirname "${log_file}")" 2>/dev/null || true
+  printf 'name=%s\n' "${name}"
+  printf 'command=%s\n' "${php_bin} artisan reverb:start --host=127.0.0.1 --port=${port}"
+  printf 'directory=%s\n' "${project}"
+  printf 'autostart=true\n'
+  printf 'autorestart=true\n'
+  printf 'stopasgroup=true\n'
+  printf 'killasgroup=true\n'
+  printf 'stdout_logfile=%s\n' "${log_file}"
+  printf 'redirect_stderr=true\n'
+  printf 'environment=HOME="%s"\n' "${HOME}"
+}
+
 plume_native_supervisor_generic_defaults() {
   local name="${1:-plume-worker}"
   local log_file
@@ -712,6 +744,37 @@ plume_native_supervisor_generic_defaults() {
   printf 'name=%s\n' "${name}"
   printf 'command=\n'
   printf 'directory=%s\n' "${HOME}"
+  printf 'autostart=true\n'
+  printf 'autorestart=true\n'
+  printf 'stopasgroup=true\n'
+  printf 'killasgroup=true\n'
+  printf 'stdout_logfile=%s\n' "${log_file}"
+  printf 'redirect_stderr=true\n'
+  printf 'environment=HOME="%s"\n' "${HOME}"
+}
+
+plume_native_supervisor_reverb_defaults() {
+  local project php_bin log_file name site_id port
+  site_id="${PLUME_REVERB_SITE_ID:-__legacy__}"
+  name="$(plume_native_reverb_program_name_for_site "${site_id}")"
+  if ! declare -F plume_native_reverb_site_project_path >/dev/null 2>&1 \
+    || ! project="$(plume_native_reverb_site_project_path "${site_id}")"; then
+    return 1
+  fi
+  if ! declare -F plume_native_reverb_php_bin_for_site >/dev/null 2>&1 \
+    || ! php_bin="$(plume_native_reverb_php_bin_for_site "${site_id}")"; then
+    return 1
+  fi
+  port="$(plume_native_reverb_port_for_site "${site_id}")"
+  if [[ "${site_id}" != "__legacy__" ]]; then
+    log_file="$(plume_state_dir)/logs/services/native/reverb-${site_id}.log"
+  else
+    log_file="$(plume_service_log_file reverb native 2>/dev/null || printf '%s/logs/services/native/reverb.log' "$(plume_state_dir)")"
+  fi
+  mkdir -p "$(dirname "${log_file}")" 2>/dev/null || true
+  printf 'name=%s\n' "${name}"
+  printf 'command=%s\n' "${php_bin} artisan reverb:start --host=127.0.0.1 --port=${port}"
+  printf 'directory=%s\n' "${project}"
   printf 'autostart=true\n'
   printf 'autorestart=true\n'
   printf 'stopasgroup=true\n'
@@ -763,6 +826,8 @@ plume_native_supervisor_program_add() {
 
   if [[ "${template}" == "horizon" ]]; then
     plume_native_supervisor_defaults_load_stream < <(plume_native_supervisor_horizon_defaults || true)
+  elif [[ "${template}" == "reverb" ]]; then
+    plume_native_supervisor_defaults_load_stream < <(plume_native_supervisor_reverb_defaults || true)
   fi
 
   if [[ -z "${prog_name}" ]]; then
