@@ -28,6 +28,64 @@ fn generate_session_token() -> String {
     format!("plm_desktop_{hex}")
 }
 
+fn resolve_bundle_resources() -> (Option<PathBuf>, Option<PathBuf>) {
+    let Ok(exe) = std::env::current_exe() else {
+        return (None, None);
+    };
+    let Some(macos_dir) = exe.parent() else {
+        return (None, None);
+    };
+    let resources_plume = macos_dir.join("../Resources/plume");
+    let cli = resources_plume.join("bin/plumectl");
+    let ui_dist = resources_plume.join("ui-dist");
+    let cli_opt = if cli.is_file() { Some(cli) } else { None };
+    let ui_opt = if ui_dist.is_dir() { Some(ui_dist) } else { None };
+    (cli_opt, ui_opt)
+}
+
+#[cfg(unix)]
+fn ensure_cli_symlinks(cli_path: &std::path::Path) {
+    use std::os::unix::fs::symlink;
+    let home = std::env::var("HOME").unwrap_or_default();
+    let target_dir = {
+        let usr_local = PathBuf::from("/usr/local/bin");
+        if usr_local.is_dir()
+            && std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .open(usr_local.join(".plume-write-test"))
+                .map(|_| {
+                    let _ = std::fs::remove_file(usr_local.join(".plume-write-test"));
+                    true
+                })
+                .unwrap_or(false)
+        {
+            usr_local
+        } else {
+            let local_bin = PathBuf::from(&home).join(".local/bin");
+            let _ = std::fs::create_dir_all(&local_bin);
+            local_bin
+        }
+    };
+    for name in ["plumectl", "plume"] {
+        let link = target_dir.join(name);
+        let _ = std::fs::remove_file(&link);
+        let _ = symlink(cli_path, &link);
+    }
+}
+
+fn resolve_plumectl_bin() -> PathBuf {
+    if let Ok(bin) = std::env::var("PLUME_CLI_BIN") {
+        if !bin.trim().is_empty() {
+            return PathBuf::from(bin);
+        }
+    }
+    if let (Some(cli), _) = resolve_bundle_resources() {
+        return cli;
+    }
+    PathBuf::from("plumectl")
+}
+
 fn spawn_embedded_api(session_token: String) -> u16 {
     let port: u16 = std::env::var("PLUME_API_PORT")
         .ok()
@@ -50,14 +108,23 @@ fn spawn_embedded_api(session_token: String) -> u16 {
                 config_dir.join("plume-state.db")
             }
         });
+    let (bundle_cli, bundle_ui_dist) = resolve_bundle_resources();
+    #[cfg(unix)]
+    if let Some(ref cli) = bundle_cli {
+        ensure_cli_symlinks(cli);
+    }
     let plumectl_bin = std::env::var("PLUME_CLI_BIN")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("plumectl"));
+        .or(bundle_cli)
+        .unwrap_or_else(|| PathBuf::from("plumectl"));
 
     let ui_dist_dir = std::env::var("PLUME_UI_DIST_DIR")
         .ok()
         .map(PathBuf::from)
-        .filter(|p| p.is_dir());
+        .filter(|p| p.is_dir())
+        .or(bundle_ui_dist);
 
     let state = Arc::new(AppState {
         plumectl_bin,
@@ -80,9 +147,7 @@ fn spawn_embedded_api(session_token: String) -> u16 {
 }
 
 fn run_tray_plumectl(args: Vec<String>) {
-    let plumectl_bin = std::env::var("PLUME_CLI_BIN")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("plumectl"));
+    let plumectl_bin = resolve_plumectl_bin();
     let state_dir = std::env::var("PLUME_STATE_DIR").ok();
     tauri::async_runtime::spawn(async move {
         let mut cmd = tokio::process::Command::new(plumectl_bin);
@@ -168,7 +233,7 @@ fn main() {
             )?;
 
             let tray_icon_img = tauri::include_image!("./icons/tray-rocket.png");
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id("plume-tray")
                 .menu(&menu)
                 .show_menu_on_left_click(true)
                 .tooltip(format!("Plume Control Center · v{ver}"));
@@ -180,7 +245,7 @@ fn main() {
             {
                 tray_builder = tray_builder.icon(tray_icon_img);
             }
-            let _tray = tray_builder
+            let tray = tray_builder
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open" => {
                         if let Some(win) = app.get_webview_window("main") {
@@ -232,6 +297,8 @@ fn main() {
                     _ => {}
                 })
                 .build(app)?;
+            // Keep the TrayIcon handle alive in managed state; dropping it removes the macOS Menu Bar item.
+            app.manage(tray);
 
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.show();

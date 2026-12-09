@@ -86,8 +86,16 @@ if [[ -f "${ROOT_DIR}/desktop/crates/plume-app/icons/icon.icns" ]]; then
   cp "${ROOT_DIR}/desktop/crates/plume-app/icons/icon.icns" "${APP_BUNDLE}/Contents/Resources/Plume.icns"
 fi
 
-# Main App Bundle executable (double-click links plumectl + plume into PATH)
-cat > "${APP_BUNDLE}/Contents/MacOS/Plume" <<'EOF'
+# Main App Bundle executable:
+# When the native Tauri Mach-O binary is present, place it directly at Contents/MacOS/Plume
+# so macOS Menu Bar Extras (NSStatusBar), Dock icon, and TCC bind directly to com.galaxous.plume.
+if [[ "${HAS_DESKTOP_BIN}" == "true" ]]; then
+  cp "${DESKTOP_RELEASE_BIN}" "${APP_BUNDLE}/Contents/MacOS/Plume"
+  chmod +x "${APP_BUNDLE}/Contents/MacOS/Plume"
+  rm -f "${APP_BUNDLE}/Contents/Resources/plume/bin/plume-app"
+else
+  # CLI-only fallback wrapper (double-click links plumectl + plume into PATH)
+  cat > "${APP_BUNDLE}/Contents/MacOS/Plume" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 MACOS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,18 +110,12 @@ ln -sfn "${CLI}" "${TARGET_DIR}/plume"
 if [[ ! -f "/etc/sudoers.d/plume" ]]; then
   "${CLI}" trust --gui >/dev/null 2>&1 || true
 fi
-if [[ -x "${MACOS_DIR}/../Resources/plume/bin/plume-app" ]]; then
-  export PLUME_CLI_BIN="${CLI}"
-  if [[ -d "${MACOS_DIR}/../Resources/plume/ui-dist" ]]; then
-    export PLUME_UI_DIST_DIR="${MACOS_DIR}/../Resources/plume/ui-dist"
-  fi
-  exec "${MACOS_DIR}/../Resources/plume/bin/plume-app"
-fi
 if command -v osascript >/dev/null 2>&1; then
   osascript -e "display notification \"plumectl linked to ${TARGET_DIR}/plumectl\" with title \"Plume\"" >/dev/null 2>&1 || true
 fi
 EOF
-chmod +x "${APP_BUNDLE}/Contents/MacOS/Plume"
+  chmod +x "${APP_BUNDLE}/Contents/MacOS/Plume"
+fi
 
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
