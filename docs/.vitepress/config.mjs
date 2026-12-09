@@ -134,6 +134,9 @@ export default defineConfig({
   base,
   cleanUrls: true,
   lastUpdated: true,
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
+  ],
   // Markdown still links to repo-root paths (VERSION, AGENTS, implementation/, packaging/).
   ignoreDeadLinks: [
     /^https?:\/\/localhost/,
@@ -223,7 +226,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: undefined,
+    logo: '/logo.svg',
     siteTitle: 'Plume',
 
     socialLinks: [

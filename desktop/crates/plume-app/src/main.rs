@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     Manager,
 };
@@ -79,6 +79,23 @@ fn spawn_embedded_api(session_token: String) -> u16 {
     port
 }
 
+fn run_tray_plumectl(args: Vec<String>) {
+    let plumectl_bin = std::env::var("PLUME_CLI_BIN")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("plumectl"));
+    let state_dir = std::env::var("PLUME_STATE_DIR").ok();
+    tauri::async_runtime::spawn(async move {
+        let mut cmd = tokio::process::Command::new(plumectl_bin);
+        cmd.args(&args)
+            .env("PLUME_NONINTERACTIVE", "1")
+            .env("PLUME_INTERACTIVE", "false");
+        if let Some(dir) = state_dir {
+            cmd.env("PLUME_STATE_DIR", dir);
+        }
+        let _ = cmd.output().await;
+    });
+}
+
 fn main() {
     let session_token = generate_session_token();
     let api_port: u16 = std::env::var("PLUME_API_PORT")
@@ -103,7 +120,15 @@ fn main() {
         .setup(move |app| {
             let port = spawn_embedded_api(setup_token);
 
-            let open_i = MenuItem::with_id(app, "open", "Open Plume Control Center", true, None::<&str>)?;
+            let ver = env!("CARGO_PKG_VERSION");
+            let header_i = MenuItem::with_id(
+                app,
+                "header",
+                format!("Plume Control Center · v{ver}"),
+                false,
+                None::<&str>,
+            )?;
+            let open_i = MenuItem::with_id(app, "open", "Open Control Center", true, None::<&str>)?;
             let web_i = MenuItem::with_id(
                 app,
                 "open_web",
@@ -111,6 +136,12 @@ fn main() {
                 true,
                 None::<&str>,
             )?;
+            let sep1 = PredefinedMenuItem::separator(app)?;
+            let core_up_i = MenuItem::with_id(app, "core_up", "Start Core Stack (@core)", true, None::<&str>)?;
+            let core_down_i = MenuItem::with_id(app, "core_down", "Stop Core Stack (@core)", true, None::<&str>)?;
+            let restart_nginx_i = MenuItem::with_id(app, "restart_nginx", "Restart Web Server (nginx)", true, None::<&str>)?;
+            let restart_php_i = MenuItem::with_id(app, "restart_php", "Restart PHP-FPM", true, None::<&str>)?;
+            let sep2 = PredefinedMenuItem::separator(app)?;
             let api_i = MenuItem::with_id(
                 app,
                 "api_info",
@@ -119,18 +150,41 @@ fn main() {
                 None::<&str>,
             )?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit Plume", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_i, &web_i, &api_i, &quit_i])?;
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &header_i,
+                    &open_i,
+                    &web_i,
+                    &sep1,
+                    &core_up_i,
+                    &core_down_i,
+                    &restart_nginx_i,
+                    &restart_php_i,
+                    &sep2,
+                    &api_i,
+                    &quit_i,
+                ],
+            )?;
 
+            let tray_icon_img = tauri::include_image!("./icons/tray-rocket.png");
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Plume Control Center");
-            if let Some(icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(icon.clone());
+                .show_menu_on_left_click(true)
+                .tooltip(format!("Plume Control Center · v{ver}"));
+            #[cfg(target_os = "macos")]
+            {
+                tray_builder = tray_builder.icon_templated(tray_icon_img);
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                tray_builder = tray_builder.icon(tray_icon_img);
             }
             let _tray = tray_builder
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open" => {
                         if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.unminimize();
                             let _ = win.show();
                             let _ = win.set_focus();
                         }
@@ -141,6 +195,38 @@ fn main() {
                         let _ = std::process::Command::new("open").arg(&url).spawn();
                         #[cfg(target_os = "linux")]
                         let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+                    }
+                    "core_up" => {
+                        run_tray_plumectl(vec![
+                            "services".into(),
+                            "up".into(),
+                            "@core".into(),
+                            "--mode=native".into(),
+                        ]);
+                    }
+                    "core_down" => {
+                        run_tray_plumectl(vec![
+                            "services".into(),
+                            "down".into(),
+                            "@core".into(),
+                            "--mode=native".into(),
+                        ]);
+                    }
+                    "restart_nginx" => {
+                        run_tray_plumectl(vec![
+                            "services".into(),
+                            "restart".into(),
+                            "nginx".into(),
+                            "--mode=native".into(),
+                        ]);
+                    }
+                    "restart_php" => {
+                        run_tray_plumectl(vec![
+                            "services".into(),
+                            "restart".into(),
+                            "php".into(),
+                            "--mode=native".into(),
+                        ]);
                     }
                     "quit" => app.exit(0),
                     _ => {}

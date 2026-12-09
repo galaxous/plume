@@ -82,6 +82,9 @@ bash "${ROOT_DIR}/bin/plumectl" completion fish > "${APP_BUNDLE}/Contents/Resour
 if [[ -f "${ROOT_DIR}/packaging/man/plumectl.1" ]]; then
   cp "${ROOT_DIR}/packaging/man/plumectl.1" "${APP_BUNDLE}/Contents/Resources/man/plumectl.1"
 fi
+if [[ -f "${ROOT_DIR}/desktop/crates/plume-app/icons/icon.icns" ]]; then
+  cp "${ROOT_DIR}/desktop/crates/plume-app/icons/icon.icns" "${APP_BUNDLE}/Contents/Resources/Plume.icns"
+fi
 
 # Main App Bundle executable (double-click links plumectl + plume into PATH)
 cat > "${APP_BUNDLE}/Contents/MacOS/Plume" <<'EOF'
@@ -122,6 +125,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
     <key>CFBundleDisplayName</key>
     <string>${APP_NAME}</string>
     <key>CFBundleExecutable</key>
+    <string>Plume</string>
+    <key>CFBundleIconFile</key>
     <string>Plume</string>
     <key>CFBundleIdentifier</key>
     <string>${BUNDLE_ID}</string>

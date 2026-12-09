@@ -1,4 +1,8 @@
-# Plume
+<p align="center">
+  <img src="docs/public/logo.svg" width="88" height="88" alt="Plume" />
+</p>
+
+<h1 align="center">Plume</h1>
 
 **Plume** (`plumectl`) is a fast, local development and service-orchestration utility for **macOS** and **Linux** — with a modular CLI, a **Native Desktop Control Center** (Tauri v2 + System Tray), and a **Local HTTP REST API** (`127.0.0.1:4177`) secured with scoped Bearer tokens.
 

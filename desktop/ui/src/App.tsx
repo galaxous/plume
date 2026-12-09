@@ -211,9 +211,7 @@ export function App() {
       <aside className="flex w-56 shrink-0 flex-col justify-between border-r border-zinc-200/80 bg-white/70 p-3 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/50">
         <div className="space-y-5">
           <div className="flex items-center gap-2.5 px-2 pt-1">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500">
-              <Activity className="h-4 w-4" />
-            </div>
+            <img src="/logo.svg" alt="Plume" className="h-7 w-7 rounded-lg" />
             <div>
               <div className="text-sm font-semibold leading-none">Plume</div>
               <div className="mt-0.5 font-mono text-[10px] text-zinc-500">

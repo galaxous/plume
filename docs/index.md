@@ -5,6 +5,9 @@ hero:
   name: Plume
   text: Local Laravel & Polyglot CLI + Control Center
   tagline: One UX across native, docker-lite, and laradock-bridge — sites, multi-PHP, polyglot reverse proxy, Desktop Control Center & Local API.
+  image:
+    src: /logo.svg
+    alt: Plume
   actions:
     - theme: brand
       text: Getting started

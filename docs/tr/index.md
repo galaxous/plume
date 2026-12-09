@@ -5,6 +5,9 @@ hero:
   name: Plume
   text: Yerel Laravel & Polyglot CLI + Kontrol Merkezi
   tagline: Tek araçla native, docker-lite ve laradock-bridge — siteler, servisler, çoklu PHP, reverse proxy ve yerel REST API.
+  image:
+    src: /logo.svg
+    alt: Plume
   actions:
     - theme: brand
       text: Başlangıç
