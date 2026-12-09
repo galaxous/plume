@@ -297,6 +297,43 @@ plume_native_phpmyadmin_write_config_inc() {
   plume_info "native phpmyadmin: wrote ${cfg}"
 }
 
+# Provision the advertised PMA_USER/PMA_PASSWORD (default/secret) as a real DB user,
+# otherwise phpMyAdmin login with the credentials Plume prints fails with 1045.
+plume_native_phpmyadmin_ensure_db_user() {
+  local engine user pass port rpass sock
+  plume_native_driver_is_mock 2>/dev/null && return 0
+  command -v mysql >/dev/null 2>&1 || return 0
+  user="${PMA_USER:-}"
+  pass="${PMA_PASSWORD:-}"
+  [[ -n "${user}" && "${user}" != "root" && -n "${pass}" ]] || return 0
+  [[ "${user}" =~ ^[A-Za-z0-9_]+$ && "${pass}" != *"'"* ]] || {
+    plume_warn "native phpmyadmin: PMA_USER/PMA_PASSWORD contain unsupported characters; skipping DB user provisioning"
+    return 0
+  }
+  engine="$(plume_native_phpmyadmin_engine)"
+  port="$(plume_native_phpmyadmin_engine_port "${engine}")" || return 0
+  rpass="$(plume_native_phpmyadmin_root_password_for_engine "${engine}")"
+  local sql="CREATE USER IF NOT EXISTS '${user}'@'%' IDENTIFIED BY '${pass}'; ALTER USER '${user}'@'%' IDENTIFIED BY '${pass}'; CREATE USER IF NOT EXISTS '${user}'@'localhost' IDENTIFIED BY '${pass}'; ALTER USER '${user}'@'localhost' IDENTIFIED BY '${pass}'; GRANT ALL PRIVILEGES ON *.* TO '${user}'@'%' WITH GRANT OPTION; GRANT ALL PRIVILEGES ON *.* TO '${user}'@'localhost' WITH GRANT OPTION; FLUSH PRIVILEGES;"
+  if mysql -uroot -h127.0.0.1 -P"${port}" -p"${rpass}" --batch -e "${sql}" </dev/null >/dev/null 2>&1; then
+    plume_info "native phpmyadmin: DB user '${user}' ready on ${engine}:${port}"
+    return 0
+  fi
+  sock="$(plume_native_mariadb_socket_path 2>/dev/null || true)"
+  if [[ -n "${sock}" ]] && mysql -uroot --socket="${sock}" --batch -e "${sql}" </dev/null >/dev/null 2>&1; then
+    plume_info "native phpmyadmin: DB user '${user}' ready on ${engine} (socket)"
+    return 0
+  fi
+  plume_warn "native phpmyadmin: could not provision DB user '${user}' (is ${engine} running and root password correct?)"
+  return 0
+}
+
+plume_native_phpmyadmin_root_password_for_engine() {
+  case "$1" in
+    mysql) plume_native_mariadb_effective_root_password mysql ;;
+    *) plume_native_mariadb_effective_root_password mariadb ;;
+  esac
+}
+
 plume_native_phpmyadmin_sync_config() {
   local dry_run="${1:-false}"
   local port
@@ -312,6 +349,7 @@ plume_native_phpmyadmin_sync_config() {
 
   plume_native_phpmyadmin_ensure_docroot || return 2
   plume_native_phpmyadmin_write_config_inc
+  plume_native_phpmyadmin_ensure_db_user || true
   plume_native_db_hosts_sync || true
 }
 
