@@ -104,7 +104,7 @@ jobs:
           RELEASE_TAG: ${{ steps.tag-generation.outputs.tag }}
         run: |
           set -euo pipefail
-          NFPM_URL="$(curl -fsSL https://api.github.com/repos/goreleaser/nfpm/releases/latest | grep -E '"browser_download_url":.*Linux_x86_64\.tar\.gz"' | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          NFPM_URL="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/repos/goreleaser/nfpm/releases/latest | grep -E '"browser_download_url":.*Linux_x86_64\.tar\.gz"' | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
           curl -fsSL "${NFPM_URL}" | tar -xz -C /tmp nfpm
           sudo mv /tmp/nfpm /usr/local/bin/nfpm
           bash ./packaging/linux/build-packages.sh --out-dir=dist/packages
