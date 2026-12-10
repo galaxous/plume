@@ -1,0 +1,21 @@
+Architectures: all
+Codename: stable
+Date: Thu, 10 Dec 2026 00:15:24 +0000
+Label: Plume
+Origin: Plume
+MD5Sum:
+ e6a0bb11ff7d226e3d48103e8f2b6034              676 Packages
+ cfb8be152128cc574cf586ab832096e0              483 Packages.gz
+ af42e7f2fb99c192c8b9a18385e3d47c              101 Release
+SHA1:
+ fa8c937350aec8f61d4889f2a77527ff8346064a              676 Packages
+ 25315b0e80834148a0c8c594fcc9d691e71168d2              483 Packages.gz
+ daea5f6ea792ca4d068a00a2804357d9a9ac19f0              101 Release
+SHA256:
+ 697f66d23091c712a47c30edc473626bb45e0105297a4348040037a836700a00              676 Packages
+ af04fb0f50d027152bf73aaea2bba52047b8e41e84fa65f920c1d338750f8629              483 Packages.gz
+ 052f47ee9c3f72bde035d8636818f154cff54fa5d3004c5596ee2f4d29e9ed03              101 Release
+SHA512:
+ a569d4be7abfc7e69b37d1689af94833d5723418dc34e28667bc8860d33304243ce5dd592cd2e8a24d7a7b948412b636aa39311237b89a39cfbb89fd4528ce1c              676 Packages
+ da77d38a453541e4138752d4524f8605e28c3e32e73d69ff1814bf8a2755814e0239b498021e983dda8eac361cfa29884c7bd21a83e943fb1492a4d009fd66ca              483 Packages.gz
+ e7980aa2cb6071ec2193a1564410602aca2a2b04aa649ed05dea210097e78f1eb96fd075b7ad8f66b8988add9719772a433372af60ee85867babbe3eee53ba33              101 Release
